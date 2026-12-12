@@ -371,6 +371,25 @@
     });
   }
 
+  // ===== メモ一覧（メモを書いたサークルだけ。スペース順） =====
+  function renderMemo() {
+    const list = circles.filter((c) => (my(c).memo || "").trim()).sort((x, y) => {
+      const [a1, a2] = spaceKey(x), [b1, b2] = spaceKey(y);
+      return a1 < b1 ? -1 : a1 > b1 ? 1 : a2 - b2;
+    });
+    $("#view-memo").innerHTML = `
+      <h2 class="memo-page-title">${icon("memo")}メモ一覧<small>${list.length}件</small></h2>
+      <p class="hint">メモはこのブラウザにだけ保存されています。サークルを押すと詳細ページでメモを編集できます。</p>
+      ${list.length ? `<ul class="memo-list">${list.map((c) => `
+        <li class="memo-item" data-idx="${circles.indexOf(c)}" style="${blockVars(blockOf(c))}">
+          ${favStar(c)}
+          <span class="space">${esc(c.spaceRaw)}</span>
+          <h3>${esc(c.name)}</h3>
+          <p class="memo-text">${esc(my(c).memo)}</p>
+        </li>`).join("")}</ul>`
+        : `<p class="memo-empty">まだメモはありません。サークルの詳細ページの「自分用メモ」に書くと、ここに一覧で表示されます。</p>`}`;
+  }
+
   // ===== 概要 =====
   function linkify(s) {
     return esc(s).replace(/https?:\/\/[^\s<>"']+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, "<br>");
@@ -508,16 +527,17 @@
   function setView(v) {
     const tab = v === "detail" ? listView : v;
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === tab));
-    for (const k of ["about", "list", "map", "detail"]) $("#view-" + k).hidden = v !== k;
-    const noFilter = v === "about" || v === "detail";
+    for (const k of ["about", "list", "map", "memo", "detail"]) $("#view-" + k).hidden = v !== k;
+    const noFilter = v === "about" || v === "memo" || v === "detail";
     $("#filter-btn").hidden = noFilter;
     $("#filters").hidden = noFilter || !filtersOpen;
-    $("#status").hidden = v === "about" || v === "detail";
+    $("#status").hidden = noFilter;
     if (v !== "detail") {
       listView = v;
       detailCircle = null;
       document.title = CFG.title;
       if (v === "map") renderMap();
+      if (v === "memo") renderMemo();
       try { localStorage.setItem("view", v); } catch {}
     }
   }
@@ -548,7 +568,7 @@
     $("#fav-count").textContent = n ? `（${n}）` : "";
   }
   function rerender() {
-    for (const id of ["#f-kind", "#f-voice"]) $(id).classList.toggle("active", !!$(id).value); updateFilterDot(); renderList(); if (!$("#view-map").hidden) renderMap(); }
+    for (const id of ["#f-kind", "#f-voice"]) $(id).classList.toggle("active", !!$(id).value); updateFilterDot(); renderList(); if (!$("#view-map").hidden) renderMap(); if (!$("#view-memo").hidden) renderMemo(); }
 
   async function init() {
     document.title = CFG.title;
@@ -594,6 +614,10 @@
       const hdr = getComputedStyle($("header")).position === "sticky" ? $("header").offsetHeight : 0;
       const nav = $(".group-nav") ? $(".group-nav").offsetHeight : 0;
       if (sec) window.scrollTo({ top: sec.getBoundingClientRect().top + scrollY - hdr - nav - 8, behavior: "smooth" });
+    });
+    $("#view-memo").addEventListener("click", (e) => {
+      if (e.target.closest(".fav-btn")) return;
+      const it = e.target.closest(".memo-item"); if (it) openDetail(circles[it.dataset.idx]);
     });
     $("#view-list").addEventListener("click", (e) => {
       if (e.target.closest(".fav-btn")) return;
@@ -675,7 +699,7 @@
     if (window.ResizeObserver) new ResizeObserver(setHdr).observe($("header"));
     updateFavCount();
     renderList();
-    listView = ["about", "list", "map"].includes(saved) ? saved : "about";
+    listView = ["about", "list", "map", "memo"].includes(saved) ? saved : "about";
     // URL末尾 #A-01 で直接そのサークルのページを開ける（共有用）
     route();
   }

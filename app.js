@@ -398,7 +398,7 @@
     return `<ul class="links">${links.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("")}</ul>`;
   }
 
-  const VOICE_SHOW = 8; // これより多い音源は折りたたむ
+  const VOICE_SHOW = 4; // 音源が5個以上なら、5個目以降を折りたたむ
   // 価格：セル内改行をそのまま反映。数字だけの行は「¥1,000」の形に
   function priceHtml(p) {
     const ls = lines(p);

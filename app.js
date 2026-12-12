@@ -115,6 +115,17 @@
 
   let circles = [], layout = [], bySpace = new Map();
 
+  // ===== ピクトグラム（SVGアイコン。文字色に合わせて色が変わる） =====
+  const ICON_PATHS = {
+    star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+    pin: '<path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
+    memo: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    up: '<path d="M6 15l6-6 6 6"/>',
+  };
+  const icon = (name, cls = "") => `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
+
   // ===== お気に入り・メモ（閲覧者のブラウザにだけ保存） =====
   const STORE_KEY = "utateruno-mydata-v1";
   let mine = {};
@@ -126,7 +137,7 @@
     if (!v.fav && !v.memo) delete mine[k]; else mine[k] = v;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(mine)); return true; } catch { return false; }
   }
-  const favStar = (c) => `<button class="fav-btn${my(c).fav ? " on" : ""}" data-idx="${circles.indexOf(c)}" aria-pressed="${!!my(c).fav}" title="お気に入り">${my(c).fav ? "★" : "☆"}</button>`;
+  const favStar = (c) => `<button class="fav-btn${my(c).fav ? " on" : ""}" data-idx="${circles.indexOf(c)}" aria-pressed="${!!my(c).fav}" title="お気に入り" aria-label="お気に入り">${icon("star")}</button>`;
 
   function filtered() {
     const q = $("#q").value.normalize("NFKC").toLowerCase().trim();
@@ -157,7 +168,7 @@
           <h2>${esc(c.name)}</h2>
           <div style="font-size:.85rem">${esc(c.owner)}</div>
           <ul class="items-mini">${c.items.slice(0, 4).map((i) => `<li>${statusBadge(i.status)}${esc(i.name)}</li>`).join("")}${c.items.length > 4 ? `<li>…他${c.items.length - 4}件</li>` : ""}</ul>
-          ${my(c).memo ? `<p class="memo-mini">📝 ${esc(my(c).memo.split("\n")[0].slice(0, 40))}</p>` : ""}
+          ${my(c).memo ? `<p class="memo-mini">${icon("memo")} ${esc(my(c).memo.split("\n")[0].slice(0, 40))}</p>` : ""}
         </div>
       </article>`;
   }
@@ -219,7 +230,7 @@
       return `<g class="${cls}" data-space="${esc(l.space)}"${c ? ` tabindex="0" role="button" aria-label="${esc(l.space)} ${esc(c.name)}"` : ""}>
         <rect x="${l.x}" y="${l.y}" width="${l.w}" height="${l.h}"${l.color ? ` style="fill:${esc(l.color)}"` : ""}/>
         <text x="${l.x + l.w / 2}" y="${l.y + l.h / 2}">${esc(label)}</text>
-        ${c && my(c).fav ? `<text class="m-star" x="${l.x + l.w - .02}" y="${l.y + .02}">★</text>` : ""}
+        ${c && my(c).fav ? `<path class="m-star" transform="translate(${l.x + l.w - .56} ${l.y + .02}) scale(.022)" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>` : ""}
       </g>`;
     }).join("");
     const base = { x: minX - .3, y: minY - .3, w: maxX - minX + .6, h: maxY - minY + .6 };
@@ -335,7 +346,7 @@
       if (!g) { tip.hidden = true; return; }
       const c = bySpace.get(g.dataset.space);
       tip.innerHTML = c
-        ? `<b>${my(c).fav ? "★ " : ""}${esc(c.name)}</b><span>${esc(c.spaceRaw)}${c.owner ? "　代表：" + esc(c.owner) : ""}</span>${my(c).memo ? `<span class="tip-memo">📝 ${esc(my(c).memo.slice(0, 60))}</span>` : ""}`
+        ? `<b>${my(c).fav ? icon("star", "on") + " " : ""}${esc(c.name)}</b><span>${esc(c.spaceRaw)}${c.owner ? "　代表：" + esc(c.owner) : ""}</span>${my(c).memo ? `<span class="tip-memo">${icon("memo")} ${esc(my(c).memo.slice(0, 60))}</span>` : ""}`
         : `<span>${esc(g.dataset.space)}（情報なし）</span>`;
       tip.hidden = false;
       const wr = $("#map-wrap").getBoundingClientRect();
@@ -409,7 +420,7 @@
   function itemHtml(i) {
     const long = i.note && (lines(i.note).length > NOTE_CLAMP || i.note.length > 180);
     const sample = !i.sample ? "" : safeUrl(i.sample)
-      ? `<a class="item-sample" href="${esc(i.sample)}" target="_blank" rel="noopener">🔍 見本を見る</a>`
+      ? `<a class="item-sample" href="${esc(i.sample)}" target="_blank" rel="noopener">${icon("search")} 見本を見る</a>`
       : `<span class="item-sample">${esc(i.sample)}</span>`;
     return `<li class="item">
       <div class="item-top">
@@ -418,7 +429,7 @@
       </div>
       ${i.kind || i.status ? `<div class="item-tags">${statusBadge(i.status)}${i.kind ? `<span class="item-kind">${esc(i.kind)}</span>` : ""}</div>` : ""}
       ${i.voices.length ? voicesHtml(i.voices) : ""}
-      ${i.note ? `<p class="item-note${long ? " clamp" : ""}">${linkify(i.note)}</p>${long ? `<button class="note-more">▼ 続きを読む</button>` : ""}` : ""}
+      ${i.note ? `<p class="item-note${long ? " clamp" : ""}">${linkify(i.note)}</p>${long ? `<button class="note-more">${icon("down")} 続きを読む</button>` : ""}` : ""}
       ${sample}
     </li>`;
   }
@@ -445,13 +456,13 @@
             ${loose.length ? `<dt>音源</dt><dd>${voicesHtml(loose)}</dd>` : ""}
           </dl>
           ${linkList(c)}
-          ${onMap ? `<button class="to-map" data-space="${esc(onMap)}">📍 配置図で場所を見る</button>` : ""}
+          ${onMap ? `<button class="to-map" data-space="${esc(onMap)}">${icon("pin")} 配置図で場所を見る</button>` : ""}
         </div>
       </div>
       <h3 class="items-title">頒布物<small>${c.items.length ? c.items.length + "件" : ""}</small></h3>
       ${c.items.length ? `<ul class="item-list">${c.items.map(itemHtml).join("")}</ul>` : `<p class="no-items">頒布物情報はまだありません</p>`}
       <div class="memo-box">
-        <label for="memo-input">📝 自分用メモ <small>（このブラウザにだけ保存されます）</small></label>
+        <label for="memo-input">${icon("memo")} 自分用メモ <small>（このブラウザにだけ保存されます）</small></label>
         <textarea id="memo-input" data-idx="${circles.indexOf(c)}" rows="3" placeholder="買いたいもの、予算、回る順番など">${esc(my(c).memo || "")}</textarea>
         <span class="memo-status" aria-live="polite"></span>
       </div>
@@ -562,7 +573,7 @@
       const c = circles[b.dataset.idx], on = !my(c).fav;
       saveMine(c, { fav: on });
       document.querySelectorAll(`.fav-btn[data-idx="${b.dataset.idx}"]`).forEach((x) => {
-        x.classList.toggle("on", on); x.textContent = on ? "★" : "☆"; x.setAttribute("aria-pressed", on);
+        x.classList.toggle("on", on); x.setAttribute("aria-pressed", on);
       });
       updateFavCount();
       rerender();
@@ -606,7 +617,7 @@
       const nm = e.target.closest(".note-more");
       if (nm) {
         const open = nm.previousElementSibling.classList.toggle("clamp") === false;
-        nm.textContent = open ? "▲ 折りたたむ" : "▼ 続きを読む";
+        nm.innerHTML = open ? icon("up") + " 折りたたむ" : icon("down") + " 続きを読む";
         return;
       }
       const btn = e.target.closest(".to-map");

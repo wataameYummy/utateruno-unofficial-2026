@@ -44,8 +44,8 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 #map-wrap { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px; }
 #map-svg-host { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 #map-svg-host.dragging { cursor: grabbing; }
-#map-wrap svg { width: 100%; height: min(72vh, 52vw); min-height: 300px; display: block; background: #fff; border-radius: 6px; }
-@media (max-width: 700px) { #map-wrap svg { height: 62vh; } header { position: static; } }
+#map-svg-host > svg { width: 100%; height: min(72vh, 52vw); min-height: 300px; display: block; background: #fff; border-radius: 6px; }
+@media (max-width: 700px) { #map-svg-host > svg { height: 62vh; } header { position: static; } }
 #map-hint { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); background: rgba(0,0,0,.7); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: .9rem; pointer-events: none; opacity: 0; transition: opacity .2s; }
 #map-hint.show { opacity: 1; }
 /* 拡大縮小ボタン：画面右下に常に表示（配置図タブのときだけ） */
@@ -122,7 +122,7 @@ dl.meta a:hover { text-decoration: underline; }
 .memo-box textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: inherit; font-size: 16px; resize: vertical; background: #fff; }
 .memo-status { display: block; min-height: 1.2em; font-size: .75rem; color: var(--muted); text-align: right; }
 .m-space.fav rect { fill: #fff1b8; }
-.m-space .m-star { font-size: .55px; fill: #e8a800; text-anchor: end; dominant-baseline: hanging; pointer-events: none; }
+.m-space .m-star { fill: #f5b400; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
 #map-tip .tip-memo { margin-top: 3px; color: #ffe58a; opacity: 1; }
 .filters select.active { border-color: var(--accent); background: #eaf2fd; color: var(--accent); font-weight: bold; }
 
@@ -198,7 +198,7 @@ h1 { font-weight: 800; font-size: 1.4rem; letter-spacing: .02em; color: var(--pr
 
 /* 配置図 */
 #map-wrap { border: none; border-radius: 24px; box-shadow: 0 4px 16px rgba(169,139,232,.18); }
-#map-wrap svg { border-radius: 16px; }
+#map-svg-host > svg { border-radius: 16px; }
 .zoom-ctrl { border: none; border-radius: 22px; box-shadow: 0 4px 16px rgba(110,90,150,.25); }
 .zoom-ctrl button { border-radius: 50%; width: 42px; height: 42px; border: 2px solid var(--line); background: #fff; color: var(--primary-dark); font-weight: 800; }
 .zoom-ctrl button:hover { background: var(--primary-soft); }
@@ -283,3 +283,16 @@ h1 { font-weight: 800; font-size: 1.4rem; letter-spacing: .02em; color: var(--pr
 @media (max-width: 560px) {
   .detail-card { padding: 18px 14px 14px; border-radius: 22px; }
 }
+
+/* ===== ピクトグラム（SVGアイコン） ===== */
+.ico { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ico.on { fill: #f5b400; stroke: #f5b400; }
+.fav-btn { display: inline-flex; align-items: center; justify-content: center; }
+.fav-btn .ico { width: 1em; height: 1em; vertical-align: 0; }
+.fav-btn.on .ico { fill: currentColor; }
+.d-title .fav-btn .ico { vertical-align: -.1em; }
+.to-map, .note-more, .item-sample { display: inline-flex; align-items: center; gap: 5px; }
+.item-sample { text-decoration: none; }
+.item-sample:hover { text-decoration: underline; }
+.memo-box label .ico, .memo-mini .ico, #map-tip .ico { margin-right: 2px; }
+#map-tip .ico.on { width: 1em; height: 1em; }

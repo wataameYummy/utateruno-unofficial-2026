@@ -7,19 +7,25 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=202612121513">
+<link rel="stylesheet" href="style.css?v=202612121540">
 <meta name="theme-color" content="#8c72dd">
 </head>
 <body>
 <header>
-  <h1 id="site-title">頒布物まとめ（非公式）</h1>
-  <p class="notice">※ファンによる非公式まとめです。最新情報は各サークル様の告知をご確認ください。</p>
-  <nav class="tabs">
-    <button data-view="about">概要</button>
-    <button data-view="list">サークル一覧</button>
-    <button data-view="map">配置図</button>
+  <div class="hdr-row">
+    <div class="hdr-title">
+      <h1 id="site-title">頒布物まとめ（非公式）</h1>
+      <p class="notice">※ファンによる非公式まとめです。最新情報は各サークル様の告知をご確認ください。</p>
+    </div>
+    <button id="filter-btn" class="icon-btn" aria-expanded="false" aria-controls="filters" aria-label="検索・絞り込み" title="検索・絞り込み"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span class="icon-dot" hidden></span></button>
+    <button id="menu-btn" class="icon-btn" aria-expanded="false" aria-controls="menu" aria-label="メニュー" title="メニュー"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </div>
+  <nav class="tabs" id="menu" hidden>
+    <button data-view="about"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg>概要</button>
+    <button data-view="list"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>サークル一覧</button>
+    <button data-view="map"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z"/><path d="M9 4.5v13M15 6.5v13"/></svg>配置図</button>
   </nav>
-  <div class="filters">
+  <div class="filters" id="filters" hidden>
     <input id="q" type="search" placeholder="サークル名・頒布物・スペースで検索">
     <label><input type="checkbox" id="f-fav"> <svg class="ico on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>お気に入りのみ<span id="fav-count"></span></label>
     <label><input type="checkbox" id="f-new"> 新刊/新作あり</label>
@@ -54,7 +60,7 @@
 
 
 <script src="vendor/papaparse.min.js"></script>
-<script src="config.js?v=202612121513"></script>
-<script src="app.js?v=202612121513"></script>
+<script src="config.js?v=202612121540"></script>
+<script src="app.js?v=202612121540"></script>
 </body>
 </html>

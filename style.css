@@ -45,7 +45,7 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 #map-svg-host { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 #map-svg-host.dragging { cursor: grabbing; }
 #map-svg-host > svg { width: 100%; height: min(72vh, 52vw); min-height: 300px; display: block; background: #fff; border-radius: 6px; }
-@media (max-width: 700px) { #map-svg-host > svg { height: 62vh; } header { position: static; } }
+@media (max-width: 700px) { #map-svg-host > svg { height: 62vh; } }
 #map-hint { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); background: rgba(0,0,0,.7); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: .9rem; pointer-events: none; opacity: 0; transition: opacity .2s; }
 #map-hint.show { opacity: 1; }
 /* 拡大縮小ボタン：画面右下に常に表示（配置図タブのときだけ） */
@@ -296,3 +296,65 @@ h1 { font-weight: 800; font-size: 1.4rem; letter-spacing: .02em; color: var(--pr
 .item-sample:hover { text-decoration: underline; }
 .memo-box label .ico, .memo-mini .ico, #map-tip .ico { margin-right: 2px; }
 #map-tip .ico.on { width: 1em; height: 1em; }
+
+/* ===== ヘッダー：ハンバーガーメニューと検索・絞り込みボタン ===== */
+header { position: sticky; }
+.hdr-row { display: flex; align-items: center; gap: 8px; }
+.hdr-title { flex: 1; min-width: 0; }
+.hdr-title .notice { margin: 2px 0 0; }
+.icon-btn { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: #fff; color: var(--primary-dark); cursor: pointer; transition: background .12s, border-color .12s; }
+.icon-btn .ico { width: 22px; height: 22px; vertical-align: 0; }
+.icon-btn:hover { border-color: var(--primary); }
+.icon-btn.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.icon-dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--pink); border: 2px solid #fff; }
+.tabs#menu {
+  position: absolute; right: 16px; top: calc(100% - 6px); z-index: 20;
+  display: flex; flex-direction: column; gap: 4px; min-width: 200px; padding: 8px;
+  background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(75,53,80,.22);
+}
+.tabs#menu[hidden] { display: none; }
+.tabs#menu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: none; border-radius: 14px; padding: 10px 14px; box-shadow: none; transform: none; }
+.tabs#menu button:hover { background: var(--primary-soft); }
+.tabs#menu button.active { background: var(--primary); color: #fff; box-shadow: none; }
+.tabs#menu .ico { width: 20px; height: 20px; vertical-align: 0; }
+.filters { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+@media (max-width: 700px) {
+  header { position: sticky; padding: 12px 14px 10px; }
+  header::before { margin: -12px -14px 10px; }
+  .hdr-title .notice { font-size: .68rem; }
+  .icon-btn { width: 40px; height: 40px; }
+}
+
+/* ===== サークル詳細：見やすさ（文字サイズの強弱・区切り線・タグ） ===== */
+#view-detail .space { font-size: 1rem; letter-spacing: .03em; }
+#view-detail .d-title { font-size: 1.75rem; line-height: 1.3; margin: 2px 0 10px; padding-bottom: 10px; border-bottom: 1px solid #e4e4e4; }
+#view-detail dl.meta { font-size: .85rem; margin-top: 0; }
+#view-detail .items-title { font-size: 1.15rem; }
+#view-detail .item-name { font-size: 1.15rem; }
+#view-detail .item-price { font-size: 1.1rem; }
+#view-detail .item-note { font-size: .8rem; color: #6d6479; }
+#view-detail .item-sample, #view-detail .note-more { font-size: .8rem; }
+#view-detail .updated { font-size: .72rem; }
+/* 音源：ハッシュタグ風（ブロックの濃い色＋白文字、角丸） */
+#view-detail .voice-tag { background: var(--gd); color: #fff; border: none; border-radius: 999px; padding: 3px 11px; font-size: .78rem; font-weight: 700; }
+#view-detail .voice-tag:hover { background: color-mix(in srgb, var(--gd) 78%, #000); color: #fff; }
+#view-detail .voice-tag.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--gd); }
+#view-detail .voice-tag .hash { opacity: .75; margin-right: 1px; }
+/* 種別：枠線だけの四角いラベル（音源タグと区別） */
+.item-kind { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border-radius: 6px; background: #fff; border: 1.5px solid var(--gm, var(--line)); color: var(--gd, var(--fg)); font-size: .78rem; font-weight: 700; }
+.item-kind .ico { width: 13px; height: 13px; vertical-align: 0; }
+@media (max-width: 560px) {
+  #view-detail .space { font-size: .95rem; }
+  #view-detail .d-title { font-size: 1.5rem; }
+  #view-detail dl.meta { font-size: .8rem; }
+  #view-detail .links a { font-size: .78rem; }
+  #view-detail .to-map { font-size: .85rem; }
+  #view-detail .items-title { font-size: 1.05rem; }
+  #view-detail .item-name { font-size: 1.08rem; }
+  #view-detail .item-price { font-size: 1rem; }
+  #view-detail .item-note { font-size: .76rem; }
+  #view-detail .voice-tag { font-size: .72rem; padding: 2px 9px; }
+  #view-detail .item-kind { font-size: .72rem; }
+  #view-detail .memo-box label { font-size: .82rem; }
+}
+@media (max-width: 420px) { h1 { font-size: 1rem; } .icon-btn { width: 38px; height: 38px; } .icon-btn .ico { width: 20px; height: 20px; } }

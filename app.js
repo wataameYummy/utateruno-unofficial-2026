@@ -123,6 +123,7 @@
     memo: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
     down: '<path d="M6 9l6 6 6-6"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
+    tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.3"/>',
   };
   const icon = (name, cls = "") => `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
 
@@ -411,7 +412,7 @@
 
   function voicesHtml(vs) {
     const cur = $("#f-voice").value;
-    const chips = vs.map((v, k) => `<li${k >= VOICE_SHOW ? " class=more" : ""}><button class="voice-tag${v === cur ? " on" : ""}" data-voice="${esc(v)}" title="「${esc(v)}」で絞り込む">${esc(v)}</button></li>`).join("");
+    const chips = vs.map((v, k) => `<li${k >= VOICE_SHOW ? " class=more" : ""}><button class="voice-tag${v === cur ? " on" : ""}" data-voice="${esc(v)}" title="「${esc(v)}」で絞り込む"><span class="hash">#</span>${esc(v)}</button></li>`).join("");
     const more = vs.length > VOICE_SHOW ? `<button class="voice-more" data-rest="${vs.length - VOICE_SHOW}">＋ 他${vs.length - VOICE_SHOW}件を表示</button>` : "";
     return `<div class="voices"><ul class="voice-list" aria-label="使用音源">${chips}</ul>${more}</div>`;
   }
@@ -427,7 +428,7 @@
         <h3 class="item-name">${esc(i.name)}</h3>
         ${i.price ? `<div class="item-price">${priceHtml(i.price)}</div>` : ""}
       </div>
-      ${i.kind || i.status ? `<div class="item-tags">${statusBadge(i.status)}${i.kind ? `<span class="item-kind">${esc(i.kind)}</span>` : ""}</div>` : ""}
+      ${i.kind || i.status ? `<div class="item-tags">${statusBadge(i.status)}${i.kind ? `<span class="item-kind">${icon("tag")}${esc(i.kind)}</span>` : ""}</div>` : ""}
       ${i.voices.length ? voicesHtml(i.voices) : ""}
       ${i.note ? `<p class="item-note${long ? " clamp" : ""}">${linkify(i.note)}</p>${long ? `<button class="note-more">${icon("down")} 続きを読む</button>` : ""}` : ""}
       ${sample}
@@ -508,7 +509,9 @@
     const tab = v === "detail" ? listView : v;
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === tab));
     for (const k of ["about", "list", "map", "detail"]) $("#view-" + k).hidden = v !== k;
-    $(".filters").hidden = v === "about" || v === "detail";
+    const noFilter = v === "about" || v === "detail";
+    $("#filter-btn").hidden = noFilter;
+    $("#filters").hidden = noFilter || !filtersOpen;
     $("#status").hidden = v === "about" || v === "detail";
     if (v !== "detail") {
       listView = v;
@@ -519,12 +522,33 @@
     }
   }
 
+  // ===== ハンバーガーメニュー・検索/絞り込みの開閉 =====
+  let filtersOpen = false;
+  function setFiltersOpen(open) {
+    filtersOpen = open;
+    $("#filter-btn").setAttribute("aria-expanded", open);
+    $("#filter-btn").classList.toggle("on", open);
+    $("#filters").hidden = !open || $("#filter-btn").hidden;
+    if (open && matchMedia("(hover: hover)").matches) $("#q").focus({ preventScroll: true });
+  }
+  function setMenuOpen(open) {
+    $("#menu").hidden = !open;
+    $("#menu-btn").setAttribute("aria-expanded", open);
+    $("#menu-btn").classList.toggle("on", open);
+  }
+  // 絞り込み中は、ボタンに印をつける
+  function updateFilterDot() {
+    const on = !!($("#q").value.trim() || $("#f-fav").checked || $("#f-new").checked || $("#f-kind").value || $("#f-voice").value);
+    $("#filter-btn .icon-dot").hidden = !on;
+    $("#filter-btn").title = on ? "検索・絞り込み（絞り込み中）" : "検索・絞り込み";
+  }
+
   function updateFavCount() {
     const n = circles.filter((c) => my(c).fav).length;
     $("#fav-count").textContent = n ? `（${n}）` : "";
   }
   function rerender() {
-    for (const id of ["#f-kind", "#f-voice"]) $(id).classList.toggle("active", !!$(id).value); renderList(); if (!$("#view-map").hidden) renderMap(); }
+    for (const id of ["#f-kind", "#f-voice"]) $(id).classList.toggle("active", !!$(id).value); updateFilterDot(); renderList(); if (!$("#view-map").hidden) renderMap(); }
 
   async function init() {
     document.title = CFG.title;
@@ -553,7 +577,16 @@
     $("#f-voice").hidden = !voices.length;
 
     document.querySelectorAll(".filters input, .filters select").forEach((el) => el.addEventListener("input", rerender));
-    document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => { leaveDetail(b.dataset.view); window.scrollTo(0, 0); }));
+    document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => { setMenuOpen(false); leaveDetail(b.dataset.view); window.scrollTo(0, 0); }));
+    $("#menu-btn").addEventListener("click", (e) => { e.stopPropagation(); setMenuOpen($("#menu").hidden); });
+    $("#filter-btn").addEventListener("click", () => { setMenuOpen(false); setFiltersOpen(!filtersOpen); });
+    // メニューの外をタップしたら閉じるだけ（下にあるボタン等は反応させない）
+    document.addEventListener("click", (e) => {
+      if ($("#menu").hidden || e.target.closest("#menu, #menu-btn")) return;
+      e.preventDefault(); e.stopPropagation();
+      setMenuOpen(false);
+    }, true);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenuOpen(false); });
     $("#view-list").addEventListener("click", (e) => {
       const a = e.target.closest(".group-nav a"); if (!a) return;
       e.preventDefault();
@@ -604,6 +637,7 @@
       if (vt) {
         $("#f-voice").value = vt.dataset.voice;
         leaveDetail(listView === "map" ? "map" : "list");
+        setFiltersOpen(true);
         rerender();
         window.scrollTo({ top: 0 });
         return;

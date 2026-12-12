@@ -95,12 +95,13 @@
         };
         circles.push(cur);
       }
-      // 音源はサークル単位。どの行に書いてもまとめて1つのリストにする（重複は除く）
-      if (cur) for (const v of splitVoices(val(r, "音源") || val(r, "使用音源"))) if (!cur.voices.includes(v)) cur.voices.push(v);
+      // 音源は頒布物ごと。絞り込み用にサークル全体の一覧（重複なし）も作る
+      const rowVoices = splitVoices(val(r, "音源") || val(r, "使用音源"));
+      if (cur) for (const v of rowVoices) if (!cur.voices.includes(v)) cur.voices.push(v);
       if (cur && val(r, "頒布物")) {
         cur.items.push({
           name: val(r, "頒布物"), kind: val(r, "種別"), status: val(r, "新/既"),
-          price: val(r, "価格"), sample: val(r, "見本等"), note: val(r, "備考"),
+          price: val(r, "価格"), sample: val(r, "見本等"), note: val(r, "備考"), voices: rowVoices,
         });
         if (val(r, "更新日時") > cur.updated) cur.updated = val(r, "更新日時");
       }
@@ -404,30 +405,31 @@
     return `<div class="voices"><ul class="voice-list" aria-label="使用音源">${chips}</ul>${more}</div>`;
   }
 
-  // スクロールできる部分に案内を出す（スマホではスクロールバーが見えないため）
-  function updateScrollHints() {
-    const outer = $("#detail .items-outer");
-    if (outer) {
-      const w = outer.querySelector(".items-wrap");
-      const upd = () => {
-        outer.style.setProperty("--wrapw", w.clientWidth + "px");
-        outer.classList.toggle("can-scroll", w.scrollWidth > w.clientWidth + 2);
-        outer.classList.toggle("at-end", w.scrollLeft + w.clientWidth >= w.scrollWidth - 2);
-      };
-      w.addEventListener("scroll", upd, { passive: true });
-      upd();
-    }
-    document.querySelectorAll("#detail .note-box").forEach((box) => {
-      const n = box.querySelector(".note");
-      const upd = () => box.classList.toggle("more", n.scrollHeight > n.clientHeight + 2 && n.scrollTop + n.clientHeight < n.scrollHeight - 4);
-      n.addEventListener("scroll", upd, { passive: true });
-      upd();
-    });
+  const NOTE_CLAMP = 6; // 備考がこれより長い行数なら「続きを読む」で折りたたむ
+  function itemHtml(i) {
+    const long = i.note && (lines(i.note).length > NOTE_CLAMP || i.note.length > 180);
+    const sample = !i.sample ? "" : safeUrl(i.sample)
+      ? `<a class="item-sample" href="${esc(i.sample)}" target="_blank" rel="noopener">🔍 見本を見る</a>`
+      : `<span class="item-sample">${esc(i.sample)}</span>`;
+    return `<li class="item">
+      <div class="item-top">
+        <h3 class="item-name">${esc(i.name)}</h3>
+        ${i.price ? `<div class="item-price">${priceHtml(i.price)}</div>` : ""}
+      </div>
+      ${i.kind || i.status ? `<div class="item-tags">${statusBadge(i.status)}${i.kind ? `<span class="item-kind">${esc(i.kind)}</span>` : ""}</div>` : ""}
+      ${i.voices.length ? voicesHtml(i.voices) : ""}
+      ${i.note ? `<p class="item-note${long ? " clamp" : ""}">${linkify(i.note)}</p>${long ? `<button class="note-more">▼ 続きを読む</button>` : ""}` : ""}
+      ${sample}
+    </li>`;
   }
 
-  function openDetail(c) {
+  let detailCircle = null;
+  function renderDetail(c) {
+    detailCircle = c;
     const link = (u, t) => safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(u);
     const onMap = c.spaces.find((s) => layout.some((l) => l.space === s));
+    // 頒布物に結びついていない音源（頒布物のない行に書かれたもの）はサークル情報欄に出す
+    const loose = c.voices.filter((v) => !c.items.some((i) => i.voices.includes(v)));
     $("#detail-body").innerHTML = `
       <div class="d-head">
         ${cutHtml(c)}
@@ -440,42 +442,72 @@
               const who = c.twitters.length > 1 ? (t.label || c.owners[k] || "") : "";
               return link(t.url, "@" + t.id) + (who ? `<span class="tw-label">（${esc(who)}）</span>` : "");
             }).join("<br>") : "-"}</dd>
-            ${c.voices.length ? `<dt>音源</dt><dd>${voicesHtml(c.voices)}</dd>` : ""}
+            ${loose.length ? `<dt>音源</dt><dd>${voicesHtml(loose)}</dd>` : ""}
           </dl>
           ${linkList(c)}
           ${onMap ? `<button class="to-map" data-space="${esc(onMap)}">📍 配置図で場所を見る</button>` : ""}
         </div>
       </div>
-      <div class="items-outer"><p class="scroll-hint">◀ 表は横にスクロールできます ▶</p><div class="items-wrap"><table class="items">
-        <thead><tr><th>頒布物</th><th>種別</th><th>新/既</th><th>価格</th><th>見本等</th><th class="c-note">備考</th></tr></thead>
-        <tbody>${c.items.map((i) => `<tr>
-          <td>${esc(i.name)}</td><td>${esc(i.kind)}</td><td>${statusBadge(i.status)}</td>
-          <td class="price">${priceHtml(i.price)}</td>
-          <td>${i.sample ? link(i.sample, safeUrl(i.sample) ? "見本" : i.sample) : ""}</td>
-          <td class="c-note">${i.note ? `<div class="note-box"><div class="note">${linkify(i.note)}</div></div>` : ""}</td></tr>`).join("") || '<tr><td colspan="6">頒布物情報はまだありません</td></tr>'}</tbody>
-      </table></div></div>
+      <h3 class="items-title">頒布物<small>${c.items.length ? c.items.length + "件" : ""}</small></h3>
+      ${c.items.length ? `<ul class="item-list">${c.items.map(itemHtml).join("")}</ul>` : `<p class="no-items">頒布物情報はまだありません</p>`}
       <div class="memo-box">
         <label for="memo-input">📝 自分用メモ <small>（このブラウザにだけ保存されます）</small></label>
         <textarea id="memo-input" data-idx="${circles.indexOf(c)}" rows="3" placeholder="買いたいもの、予算、回る順番など">${esc(my(c).memo || "")}</textarea>
         <span class="memo-status" aria-live="polite"></span>
       </div>
       ${c.updated ? `<p class="updated">更新日時(目安)：${esc(c.updated)}</p>` : ""}`;
-    history.replaceState(null, "", "#" + encodeURIComponent(c.spaces[0] || c.name));
-    $("#detail").setAttribute("style", blockVars(blockOf(c)));
-    if (!$("#detail").open) $("#detail").showModal();
-    updateScrollHints();
+    $("#view-detail").setAttribute("style", blockVars(blockOf(c)));
+    document.title = `${c.name}（${c.spaceRaw}）｜${CFG.title}`;
+  }
+
+  // ===== 画面の切り替え（URL の # で詳細ページを表す。ブラウザの「戻る」に対応） =====
+  const hashOf = (c) => "#" + encodeURIComponent(c.spaces[0] || c.name);
+  function circleFromHash() {
+    let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { return null; }
+    if (!h) return null;
+    return bySpace.get(expandSpaces(h)[0]) || circles.find((x) => x.name === h) || null;
+  }
+  let listView = "about", inAppNav = false;
+  const scrollPos = {};
+  function openDetail(c) {
+    if (location.hash === hashOf(c)) return route();
+    inAppNav = true;
+    location.hash = hashOf(c); // → hashchange → route()
+  }
+  // 詳細ページから一覧などへ戻る（URL の # を消す）
+  function leaveDetail(v) {
+    if (!$("#view-detail").hidden || location.hash) history.pushState(null, "", location.pathname + location.search);
+    setView(v);
+  }
+  function route() {
+    const c = circleFromHash();
+    if (c) {
+      if ($("#view-detail").hidden) scrollPos[listView] = scrollY;
+      renderDetail(c);
+      setView("detail");
+      window.scrollTo(0, 0);
+    } else {
+      const wasDetail = !$("#view-detail").hidden;
+      setView(listView);
+      if (wasDetail) window.scrollTo(0, scrollPos[listView] || 0);
+    }
   }
 
   function setView(v) {
-    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
-    for (const k of ["about", "list", "map"]) $("#view-" + k).hidden = v !== k;
-    $(".filters").hidden = v === "about";
-    $("#status").hidden = v === "about";
-    if (v === "map") renderMap();
-    try { localStorage.setItem("view", v); } catch {}
+    const tab = v === "detail" ? listView : v;
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === tab));
+    for (const k of ["about", "list", "map", "detail"]) $("#view-" + k).hidden = v !== k;
+    $(".filters").hidden = v === "about" || v === "detail";
+    $("#status").hidden = v === "about" || v === "detail";
+    if (v !== "detail") {
+      listView = v;
+      detailCircle = null;
+      document.title = CFG.title;
+      if (v === "map") renderMap();
+      try { localStorage.setItem("view", v); } catch {}
+    }
   }
 
-  let refreshBehindDialog = false;
   function updateFavCount() {
     const n = circles.filter((c) => my(c).fav).length;
     $("#fav-count").textContent = n ? `（${n}）` : "";
@@ -510,7 +542,7 @@
     $("#f-voice").hidden = !voices.length;
 
     document.querySelectorAll(".filters input, .filters select").forEach((el) => el.addEventListener("input", rerender));
-    document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+    document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => { leaveDetail(b.dataset.view); window.scrollTo(0, 0); }));
     $("#view-list").addEventListener("click", (e) => {
       const a = e.target.closest(".group-nav a"); if (!a) return;
       e.preventDefault();
@@ -533,32 +565,34 @@
         x.classList.toggle("on", on); x.textContent = on ? "★" : "☆"; x.setAttribute("aria-pressed", on);
       });
       updateFavCount();
-      if ($("#detail").open) refreshBehindDialog = true; else rerender();
+      rerender();
     });
     // メモ：入力したら自動保存
     let memoTimer = 0;
-    $("#detail").addEventListener("input", (e) => {
+    $("#view-detail").addEventListener("input", (e) => {
       if (e.target.id !== "memo-input") return;
-      const c = circles[e.target.dataset.idx], st = $("#detail .memo-status");
+      const c = circles[e.target.dataset.idx], st = $("#view-detail .memo-status");
       st.textContent = "…";
       clearTimeout(memoTimer);
       memoTimer = setTimeout(() => {
         st.textContent = saveMine(c, { memo: e.target.value.trim() ? e.target.value : "" }) ? "保存しました" : "保存できませんでした（ブラウザの設定を確認してください）";
-        refreshBehindDialog = true;
+        rerender();
       }, 400);
     });
     setupZoom();
     const mapOpen = (e) => { if (e.type === "click" && view.moved >= 4) return; const g = e.target.closest(".m-space.has"); if (g) openDetail(bySpace.get(g.dataset.space)); };
     $("#map-svg-host").addEventListener("click", mapOpen);
     $("#map-svg-host").addEventListener("keydown", (e) => { if (e.key === "Enter") mapOpen(e); });
-    $("#detail .close").addEventListener("click", () => $("#detail").close());
-    $("#detail").addEventListener("click", (e) => {
-      if (e.target.id === "detail") $("#detail").close();
+    $("#back-btn").addEventListener("click", () => {
+      // サイト内から開いたときはブラウザの「戻る」と同じ（スクロール位置も戻る）。共有URLから直接来たときは一覧へ
+      if (inAppNav) history.back();
+      else { history.replaceState(null, "", location.pathname + location.search); route(); }
+    });
+    $("#view-detail").addEventListener("click", (e) => {
       const vt = e.target.closest(".voice-tag");
       if (vt) {
         $("#f-voice").value = vt.dataset.voice;
-        $("#detail").close();
-        if ($("#view-about").hidden === false) setView("list");
+        leaveDetail(listView === "map" ? "map" : "list");
         rerender();
         window.scrollTo({ top: 0 });
         return;
@@ -569,20 +603,23 @@
         vm.textContent = open ? "－ 折りたたむ" : `＋ 他${vm.dataset.rest}件を表示`;
         return;
       }
+      const nm = e.target.closest(".note-more");
+      if (nm) {
+        const open = nm.previousElementSibling.classList.toggle("clamp") === false;
+        nm.textContent = open ? "▲ 折りたたむ" : "▼ 続きを読む";
+        return;
+      }
       const btn = e.target.closest(".to-map");
       if (btn) {
-        $("#detail").close();
-        setView("map");
+        leaveDetail("map");
         focusSpace(btn.dataset.space);
         const hdr = getComputedStyle($("header")).position === "sticky" ? $("header").offsetHeight : 0;
         window.scrollTo({ top: $("#view-map").getBoundingClientRect().top + scrollY - hdr - 8 });
       }
     });
-    $("#detail").addEventListener("close", () => {
-      if (refreshBehindDialog) { refreshBehindDialog = false; rerender(); }
-      history.replaceState(null, "", location.pathname);
-      setTimeout(() => document.activeElement?.blur?.(), 0); // 閉じた後のフォーカス枠を消す
-    });
+    window.addEventListener("hashchange", route);
+    window.addEventListener("popstate", () => { if (!location.hash) route(); });
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
     let saved = "about"; try { saved = localStorage.getItem("view") || "about"; } catch {}
     // ヘッダーの高さを CSS 変数に（A,B,C ボタンをその下に固定するため）
@@ -593,10 +630,9 @@
     if (window.ResizeObserver) new ResizeObserver(setHdr).observe($("header"));
     updateFavCount();
     renderList();
-    setView(saved);
-    // URL末尾 #A-01 で直接そのサークルを開ける（共有用）
-    const h = decodeURIComponent(location.hash.slice(1));
-    if (h) { const c = bySpace.get(expandSpaces(h)[0]) || circles.find((x) => x.name === h); if (c) openDetail(c); }
+    listView = ["about", "list", "map"].includes(saved) ? saved : "about";
+    // URL末尾 #A-01 で直接そのサークルのページを開ける（共有用）
+    route();
   }
 
   init().catch((e) => { $("#status").textContent = "データの読み込みに失敗しました：" + e.message; console.error(e); });

@@ -551,7 +551,15 @@
     $("#filters").hidden = !open || $("#filter-btn").hidden;
     if (open && matchMedia("(hover: hover)").matches) $("#q").focus({ preventScroll: true });
   }
+  // PC（幅701px以上）はメニューを常に表示、スマホはハンバーガーメニュー
+  const pcMenu = matchMedia("(min-width: 701px)");
+  const isDropdown = () => !pcMenu.matches;
+  function applyMenuMode() {
+    $("#menu-btn").hidden = !isDropdown();
+    setMenuOpen(false);
+  }
   function setMenuOpen(open) {
+    if (!isDropdown()) open = true;
     $("#menu").hidden = !open;
     $("#menu-btn").setAttribute("aria-expanded", open);
     $("#menu-btn").classList.toggle("on", open);
@@ -598,11 +606,13 @@
 
     document.querySelectorAll(".filters input, .filters select").forEach((el) => el.addEventListener("input", rerender));
     document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => { setMenuOpen(false); leaveDetail(b.dataset.view); window.scrollTo(0, 0); }));
+    applyMenuMode();
+    pcMenu.addEventListener("change", applyMenuMode);
     $("#menu-btn").addEventListener("click", (e) => { e.stopPropagation(); setMenuOpen($("#menu").hidden); });
     $("#filter-btn").addEventListener("click", () => { setMenuOpen(false); setFiltersOpen(!filtersOpen); });
     // メニューの外をタップしたら閉じるだけ（下にあるボタン等は反応させない）
     document.addEventListener("click", (e) => {
-      if ($("#menu").hidden || e.target.closest("#menu, #menu-btn")) return;
+      if (!isDropdown() || $("#menu").hidden || e.target.closest("#menu, #menu-btn")) return;
       e.preventDefault(); e.stopPropagation();
       setMenuOpen(false);
     }, true);

@@ -532,3 +532,7 @@ header { position: sticky; }
 .foot-links .ico { width: 1em; height: 1em; vertical-align: 0; color: var(--muted); }
 .foot-note { margin: 16px 0 0; font-size: .75rem; color: var(--muted); line-height: 1.7; }
 /* 配置図ページでは右下の拡大ボタンとフッターが重ならないよう余白 */
+
+/* 概要ページの見出しを大きく */
+.about-sec h2 { font-size: 1.3rem; font-weight: 800; margin-bottom: 10px; }
+@media (max-width: 560px) { .about-sec h2 { font-size: 1.18rem; } }

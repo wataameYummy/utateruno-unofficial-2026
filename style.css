@@ -384,3 +384,14 @@ header { position: sticky; }
   .tabs#menu button.active { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 3px 0 var(--primary-dark); }
   .tabs#menu .ico { width: 18px; height: 18px; }
 }
+
+/* PC：代表者・X（左）とリンク・配置図ボタン（右）を横並びに */
+@media (min-width: 701px) {
+  .d-info { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 32px; }
+  .d-info dl.meta { flex: 0 1 auto; max-width: 60%; margin: 0; }
+  .d-info dl.meta dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-actions { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .d-actions .links { justify-content: flex-end; margin: 0; }
+  .d-actions .to-map { margin-top: 0; }
+  .d-actions:empty { display: none; }
+}

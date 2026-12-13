@@ -467,6 +467,7 @@
         <div style="flex:1;min-width:200px">
           <span class="space">${esc(c.spaceRaw)}</span>
           <h2 class="d-title">${esc(c.name)} ${favStar(c)}</h2>
+          <div class="d-info">
           <dl class="meta">
             <dt>代表者</dt><dd>${esc(c.owner) || "-"}</dd>
             <dt>X</dt><dd>${c.twitters.length ? c.twitters.map((t, k) => {
@@ -475,8 +476,11 @@
             }).join("<br>") : "-"}</dd>
             ${loose.length ? `<dt>音源</dt><dd>${voicesHtml(loose)}</dd>` : ""}
           </dl>
-          ${linkList(c)}
-          ${onMap ? `<button class="to-map" data-space="${esc(onMap)}">${icon("pin")} 配置図で場所を見る</button>` : ""}
+          <div class="d-actions">
+            ${linkList(c)}
+            ${onMap ? `<button class="to-map" data-space="${esc(onMap)}">${icon("pin")} 配置図で場所を見る</button>` : ""}
+          </div>
+          </div>
         </div>
       </div>
       <h3 class="items-title">頒布物<small>${c.items.length ? c.items.length + "件" : ""}</small></h3>

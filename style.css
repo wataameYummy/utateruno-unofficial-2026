@@ -109,7 +109,6 @@ dl.meta a:hover { text-decoration: underline; }
 /* お気に入り・メモ */
 .card { position: relative; }
 .card-body { min-width: 0; flex: 1; }
-.card.is-fav { border-color: #e8b931; box-shadow: inset 0 0 0 1px #e8b931; }
 .fav-btn { border: none; background: none; cursor: pointer; font-size: 1.4rem; line-height: 1; color: #b9b9b9; padding: 2px 4px; }
 .fav-btn.on { color: #e8a800; }
 .fav-btn:hover { color: #e8a800; }
@@ -177,7 +176,6 @@ h1 { font-weight: 800; font-size: 1.4rem; letter-spacing: .02em; color: var(--pr
   box-shadow: 0 4px 14px rgba(110,90,150,.10); transition: transform .12s, box-shadow .12s, border-color .12s;
 }
 .card:hover { transform: translateY(-2px); border-color: var(--pink); box-shadow: 0 8px 20px rgba(110,90,150,.18); }
-.card.is-fav { border-color: var(--yellow); box-shadow: 0 4px 14px rgba(255,166,43,.25); }
 .card h2 { font-weight: 800; }
 .space { color: var(--pink-dark); font-weight: 800; }
 .badge { border-radius: 999px; padding: 0 8px; font-weight: 700; }
@@ -234,7 +232,6 @@ h1 { font-weight: 800; font-size: 1.4rem; letter-spacing: .02em; color: var(--pr
 .group .card { background: linear-gradient(var(--gm), var(--gm)) top / 100% 6px no-repeat, #fff; border: 2px solid color-mix(in srgb, var(--gd) 22%, #fff); padding-top: 18px; }
 .group .card:hover { border-color: var(--gd); box-shadow: 0 8px 20px color-mix(in srgb, var(--gd) 22%, transparent); }
 .group .card .space { color: var(--gd); }
-.group .card.is-fav { border-color: var(--yellow); }
 
 /* ===== サークル詳細：ブロックのテーマカラー ===== */
 #view-detail { --gm: color-mix(in srgb, var(--gd, #8c72dd) 38%, #fff); }

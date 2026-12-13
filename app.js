@@ -223,7 +223,7 @@
   const spaceKey = (c) => { const [b, n] = (c.spaces[0] || "").split("-"); return [b || "\uffff", parseInt(n) || 999]; };
   function cardHtml(c) {
     return `
-      <article class="card${my(c).fav ? " is-fav" : ""}" data-idx="${circles.indexOf(c)}">
+      <article class="card" data-idx="${circles.indexOf(c)}">
         ${favStar(c)}
         ${cutHtml(c)}
         <div class="card-body">

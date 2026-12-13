@@ -81,12 +81,9 @@
           spaceRaw: val(r, "スペース"),
           spaces: expandSpaces(val(r, "スペース")),
           name: val(r, "サークル名"),
-          url: val(r, "サークルURL"),
           owners: lines(val(r, "代表者名")),
           owner: lines(val(r, "代表者名")).join("、"),
           twitters: parseTwitters(val(r, "Twitter")),
-          other1: val(r, "その他1"),
-          other2: val(r, "その他2"),
           menu: val(r, "お品書き"),
           notice: val(r, "告知"),
           updated: val(r, "更新日時"),
@@ -402,19 +399,13 @@
 
   // ===== 詳細 =====
   function linkList(c) {
-    // 各欄に複数URL（改行区切り）が入っていてもOK。「表示名 URL」と書くと表示名がボタン名になる
-    const links = [
-      ["サークルサイト", c.url], ["リンク1", c.other1], ["リンク2", c.other2],
-      ["お品書き", c.menu], ["告知", c.notice],
-    ].flatMap(([t, v]) => {
+    // 各欄に複数URL（改行区切り）が入っていてもOK
+    const links = [["お品書き", c.menu], ["告知", c.notice]].flatMap(([t, v]) => {
       const ls = parseLinks(v);
-      // 1件なら「サークルサイト」、複数なら「サークルサイト（代表者名）」（行頭に名前があればそれを優先）
-      return ls.map((l, k) => {
-        if (ls.length === 1) return [t.startsWith("リンク") && l.label ? l.label : t, l.url];
-        const who = l.label || c.owners[k] || String(k + 1);
-        return [t.startsWith("リンク") && l.label ? l.label : `${t}（${who}）`, l.url];
-      });
+      // 1件なら「お品書き」、複数なら「お品書き（代表者名）」（行頭に名前があればそれを優先）
+      return ls.map((l, k) => ls.length === 1 ? [t, l.url] : [`${t}（${l.label || c.owners[k] || k + 1}）`, l.url]);
     });
+    if (!links.length) return "";
     return `<ul class="links">${links.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("")}</ul>`;
   }
 

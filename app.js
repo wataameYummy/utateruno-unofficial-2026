@@ -746,6 +746,8 @@
 
   // HTML に書いた文言（data-i18n 属性）を今の言語にする
   function applyStatic() {
+    // 文言ファイル（i18n.js）が読み込めなかったときは、HTML に書いてある日本語のままにする
+    if (!window.I18N) { lang = "ja"; $("#lang-sel").closest(".lang-pick").hidden = true; document.querySelector(".foot-lang").hidden = true; return; }
     document.documentElement.lang = HTML_LANG[lang];
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });

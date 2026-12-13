@@ -8,6 +8,9 @@ window.SITE_CONFIG = {
   layoutCsvUrl: "",    // 例: "https://docs.google.com/spreadsheets/d/e/XXXX/pub?gid=123456&single=true&output=csv"
   // 概要タブの内容（見出し,本文 の2列）。空欄なら data/about.csv を使用
   aboutCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQel03_F6l-S8I9YJjXYRB4NmG2oDfAyTEoNHKUIm0cT0E7J1tMjK94Wzip2kZPwWhT_lKksilN8voY/pub?gid=740890788&single=true&output=csv",
+  // 翻訳シート（原文,EN,ZH,KO の4列。GOOGLETRANSLATE関数で自動翻訳）を CSV で発行したURL。
+  // 概要の文章と「種別」を英語・中国語・韓国語で表示するときに使います。空欄なら日本語のまま表示
+  translationsCsvUrl: "",
   fallbackCirclesCsv: "data/circles.csv",
   fallbackAboutCsv: "data/about.csv",
   fallbackLayoutCsv: "data/layout.csv",

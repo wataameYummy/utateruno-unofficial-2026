@@ -6,6 +6,24 @@
   const yes = (v) => v !== "" && !/^(無|なし|無し|-|ー|false|no|×|不可|0)$/i.test(v);
   const safeUrl = (u) => (/^https?:\/\//i.test(u) ? u : "");
 
+  // ===== 言語（文言は i18n.js。サークルの頒布物名などのデータは翻訳しない） =====
+  const I18N = window.I18N || { ja: {} };
+  const LANGS = ["ja", "en", "zh", "ko"];
+  const HTML_LANG = { ja: "ja", en: "en", zh: "zh-CN", ko: "ko" };
+  function detectLang() {
+    try { const s = localStorage.getItem("lang"); if (LANGS.includes(s)) return s; } catch {}
+    const n = String((navigator.languages && navigator.languages[0]) || navigator.language || "ja").toLowerCase();
+    return n.startsWith("ja") ? "ja" : n.startsWith("zh") ? "zh" : n.startsWith("ko") ? "ko" : "en";
+  }
+  let lang = detectLang();
+  const t = (k, v = {}) => String(I18N[lang]?.[k] ?? I18N.ja[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
+  // 機械翻訳の辞書（スプレッドシートの「翻訳」シート：原文 → EN/ZH/KO）。概要の文章と種別に使う
+  let mt = new Map();
+  const normKey = (s) => String(s || "").replace(/\r\n?/g, "\n").trim();
+  const trOf = (s) => (lang === "ja" ? "" : (mt.get(normKey(s)) || {})[lang] || "");
+  const tr = (s) => trOf(s) || s;
+  const siteTitle = () => (lang === "ja" ? CFG.title : I18N[lang]?.["site.title"] || CFG.title);
+
   // "A1" "Ａ－０１" "a-01" → "A-01"、"A-07,08" → ["A-07","A-08"]
   function expandSpaces(raw) {
     const s = String(raw || "").normalize("NFKC").toUpperCase().replace(/[‐－ー−]/g, "-");
@@ -67,7 +85,7 @@
     if (url) {
       try { return await tryUrl(url); } catch (e) { console.warn("CSV読込失敗、サンプルを使用", e); }
     }
-    return tryUrl(fallback);
+    return fallback ? tryUrl(fallback) : [];
   }
 
   // 1サークル=複数行（2行目以降はサークル情報空欄、頒布物だけ）という形式を解釈
@@ -127,6 +145,7 @@
     up: '<path d="M6 15l6-6 6 6"/>',
     menu: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8.5h6M9 12h6M9 15.5h4"/>',
     notice: '<path d="M4 10v4h3l7 4.5v-13L7 10z"/><path d="M17.5 9.5a3.5 3.5 0 0 1 0 5"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
     tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.3"/>',
   };
   const icon = (name, cls = "") => `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
@@ -197,10 +216,10 @@
   }
   function cartBtnHtml(c, item) {
     const q = cartQtyOf(c, item);
-    return `<button class="cart-add${q ? " in" : ""}" title="${q ? "もう一度押すとカートから外します" : "カートに追加"}" data-idx="${circles.indexOf(c)}" data-item="${c.items.indexOf(item)}">${icon(q ? "check" : "cart")}${q ? `カートに追加済み${q > 1 ? `（${q}）` : ""}` : "カートに入れる"}</button>`;
+    return `<button class="cart-add${q ? " in" : ""}" title="${q ? t("cart.removeTitle") : t("cart.addTitle")}" data-idx="${circles.indexOf(c)}" data-item="${c.items.indexOf(item)}">${icon(q ? "check" : "cart")}${q ? `${t("cart.added")}${q > 1 ? `（${q}）` : ""}` : t("cart.add")}</button>`;
   }
 
-  const favStar = (c) => `<button class="fav-btn${my(c).fav ? " on" : ""}" data-idx="${circles.indexOf(c)}" aria-pressed="${!!my(c).fav}" title="お気に入り" aria-label="お気に入り">${icon("star")}</button>`;
+  const favStar = (c) => `<button class="fav-btn${my(c).fav ? " on" : ""}" data-idx="${circles.indexOf(c)}" aria-pressed="${!!my(c).fav}" title="${t("fav")}" aria-label="${t("fav")}">${icon("star")}</button>`;
 
   function filtered() {
     const q = $("#q").value.normalize("NFKC").toLowerCase().trim();
@@ -217,7 +236,8 @@
   const cutHtml = (c) => !CFG.showCuts ? "" : c.cut
     ? `<img class="cut" src="${esc(c.cut)}" alt="${esc(c.name)} サークルカット" loading="lazy">`
     : `<div class="cut">${esc(c.spaceRaw)}</div>`;
-  const statusBadge = (s) => s.includes("新") ? `<span class="badge b-new">${esc(s)}</span>` : s ? `<span class="badge b-old">${esc(s)}</span>` : "";
+  const statusBadge = (s) => !s ? "" : s.includes("新") ? `<span class="badge b-new">${esc(lang === "ja" ? s : t("badge.new"))}</span>` : `<span class="badge b-old">${esc(lang === "ja" ? s : t("badge.old"))}</span>`;
+  const groupName = (g) => (g === "その他" ? t("list.other") : g);
 
   const blockOf = (c) => (c.spaces[0] || "").split("-")[0] || "";
   const spaceKey = (c) => { const [b, n] = (c.spaces[0] || "").split("-"); return [b || "\uffff", parseInt(n) || 999]; };
@@ -251,13 +271,13 @@
     }
     const gvars = blockVars;
     const nav = groups.size > 1 ? `<nav class="group-nav">${[...groups.keys()].map((g) =>
-      `<a href="#" data-group="${esc(g)}" style="${gvars(g)}">${esc(g)}<small>${groups.get(g).length}</small></a>`).join("")}</nav>` : "";
+      `<a href="#" data-group="${esc(g)}" style="${gvars(g)}">${esc(groupName(g))}<small>${groups.get(g).length}</small></a>`).join("")}</nav>` : "";
     $("#view-list").innerHTML = list.length ? nav + [...groups].map(([g, cs]) => `
       <section class="group" id="group-${esc(g)}" style="${gvars(g)}">
-        <h2 class="group-title"><span class="g-letter">${esc(g)}</span>${g === "その他" ? "" : "ブロック"}<small>${cs.length}サークル</small></h2>
+        <h2 class="group-title"><span class="g-letter">${esc(groupName(g))}</span>${g === "その他" ? "" : esc(t("list.block"))}<small>${esc(t("list.circles", { n: cs.length }))}</small></h2>
         <div class="group-grid">${cs.map(cardHtml).join("")}</div>
-      </section>`).join("") : "<p>該当するサークルがありません。</p>";
-    $("#status").textContent = `${list.length} / ${circles.length} サークル`;
+      </section>`).join("") : `<p>${esc(t("list.none"))}</p>`;
+    $("#status").textContent = t("status.count", { a: list.length, b: circles.length });
   }
 
   // ===== 配置図 =====
@@ -296,7 +316,7 @@
     return { html: deco + spaces, base: { x: minX - .3, y: minY - .3, w: maxX - minX + .6, h: maxY - minY + .6 } };
   }
   function renderMap() {
-    if (!layout.length) { $("#map-svg-host").textContent = "配置データがありません"; return; }
+    if (!layout.length) { $("#map-svg-host").textContent = t("map.none"); return; }
     const { html, base } = mapContent({ hits: new Set(filtered()), focus: view.focus ? [view.focus] : [] });
     const first = !view.base;
     view.base = base;
@@ -410,8 +430,8 @@
       if (!g) { tip.hidden = true; return; }
       const c = bySpace.get(g.dataset.space);
       tip.innerHTML = c
-        ? `<b>${my(c).fav ? icon("star", "on") + " " : ""}${esc(c.name)}</b><span>${esc(c.spaceRaw)}${c.owner ? "　代表：" + esc(c.owner) : ""}</span>${my(c).memo ? `<span class="tip-memo">${icon("memo")} ${esc(my(c).memo.slice(0, 60))}</span>` : ""}`
-        : `<span>${esc(g.dataset.space)}（情報なし）</span>`;
+        ? `<b>${my(c).fav ? icon("star", "on") + " " : ""}${esc(c.name)}</b><span>${esc(c.spaceRaw)}${c.owner ? "　" + esc(t("map.rep")) + esc(c.owner) : ""}</span>${my(c).memo ? `<span class="tip-memo">${icon("memo")} ${esc(my(c).memo.slice(0, 60))}</span>` : ""}`
+        : `<span>${esc(g.dataset.space)}${esc(t("map.noInfo"))}</span>`;
       tip.hidden = false;
       const wr = $("#map-wrap").getBoundingClientRect();
       let x = e.clientX - wr.left + 14, y = e.clientY - wr.top + 16;
@@ -458,25 +478,25 @@
     const itemRow = (r) => {
       const e = r.e;
       const sel = r.opts.length > 1
-        ? `<select class="cart-opt" data-id="${e.id}" aria-label="種類・価格">${r.opts.map((o, k) => `<option value="${k}"${k === (r.opts[e.opt] ? e.opt : 0) ? " selected" : ""}>${esc(o.label || "通常")}　${yen(o.amount)}</option>`).join("")}</select>` : "";
+        ? `<select class="cart-opt" data-id="${e.id}" aria-label="${t("cart.opt")}">${r.opts.map((o, k) => `<option value="${k}"${k === (r.opts[e.opt] ? e.opt : 0) ? " selected" : ""}>${esc(o.label || t("cart.normal"))}　${yen(o.amount)}</option>`).join("")}</select>` : "";
       return `<li class="cart-item${e.done ? " done" : ""}">
         <div class="cart-item-main">
-          ${r.it?.kind ? `<span class="cart-kind">${esc(r.it.kind)}</span>` : ""}
+          ${r.it?.kind ? `<span class="cart-kind">${esc(tr(r.it.kind))}</span>` : ""}
           <h4 class="cart-item-name">${esc(e.item)}</h4>
           ${sel}
-          <div class="cart-unit">${r.amount == null ? "価格未定" : `${yen(r.amount)} × ${e.qty}`}${!r.it ? `<span class="cart-missing">（現在の掲載情報に見つかりません）</span>` : ""}</div>
+          <div class="cart-unit">${r.amount == null ? t("cart.tbd") : `${yen(r.amount)} × ${e.qty}`}${!r.it ? `<span class="cart-missing">${t("cart.missing")}</span>` : ""}</div>
         </div>
         <div class="cart-ctrl">
-          <div class="qty"><button class="qty-btn" data-id="${e.id}" data-d="-1" aria-label="1つ減らす"${e.qty <= 1 ? " disabled" : ""}>${icon("minus")}</button><span>${e.qty}</span><button class="qty-btn" data-id="${e.id}" data-d="1" aria-label="1つ増やす">${icon("plus")}</button></div>
-          <button class="done-btn${e.done ? " on" : ""}" data-id="${e.id}" aria-pressed="${e.done}">${icon("check")}${e.done ? "購入済み" : "未購入"}</button>
-          <button class="del-btn" data-id="${e.id}" aria-label="カートから削除" title="削除">${icon("trash")}</button>
+          <div class="qty"><button class="qty-btn" data-id="${e.id}" data-d="-1" aria-label="${t("cart.dec")}"${e.qty <= 1 ? " disabled" : ""}>${icon("minus")}</button><span>${e.qty}</span><button class="qty-btn" data-id="${e.id}" data-d="1" aria-label="${t("cart.inc")}">${icon("plus")}</button></div>
+          <button class="done-btn${e.done ? " on" : ""}" data-id="${e.id}" aria-pressed="${e.done}">${icon("check")}${e.done ? t("cart.done") : t("cart.todo")}</button>
+          <button class="del-btn" data-id="${e.id}" aria-label="${t("cart.del")}" title="${t("cart.del")}">${icon("trash")}</button>
         </div>
         <div class="cart-sub">${r.amount == null ? "" : yen(r.amount * e.qty)}</div>
       </li>`;
     };
     $("#view-cart").innerHTML = `
-      <h2 class="memo-page-title">${icon("cart")}カート<small>${rows.reduce((a, r) => a + r.e.qty, 0)}点</small></h2>
-      <p class="hint">買いたい頒布物のメモ用です（実際の購入・予約はできません）。このブラウザにだけ保存されます。</p>
+      <h2 class="memo-page-title">${icon("cart")}${t("cart.title")}<small>${t("cart.count", { n: rows.reduce((a, r) => a + r.e.qty, 0) })}</small></h2>
+      <p class="hint">${t("cart.hint")}</p>
       ${rows.length ? `
         ${gs.map((rs) => {
           const c = rs[0].c, g = c ? blockOf(c) : "";
@@ -486,13 +506,13 @@
           </section>`;
         }).join("")}
         <div class="cart-summary">
-          <div class="cs-row"><span>合計</span><b>${yen(total)}</b></div>
-          <div class="cs-row sub"><span>購入済み</span><span>${yen(bought)}</span></div>
-          <div class="cs-row sub"><span>残り（未購入）</span><span>${yen(total - bought)}</span></div>
-          ${unknown ? `<p class="cs-note">※価格未定の${unknown}件は合計に含まれていません</p>` : ""}
-          <button class="cart-clear">${icon("trash")}カートを空にする</button>
+          <div class="cs-row"><span>${t("cart.total")}</span><b>${yen(total)}</b></div>
+          <div class="cs-row sub"><span>${t("cart.bought")}</span><span>${yen(bought)}</span></div>
+          <div class="cs-row sub"><span>${t("cart.left")}</span><span>${yen(total - bought)}</span></div>
+          ${unknown ? `<p class="cs-note">${t("cart.unknown", { n: unknown })}</p>` : ""}
+          <button class="cart-clear">${icon("trash")}${t("cart.clear")}</button>
         </div>`
-      : `<p class="memo-empty">カートは空です。サークルの詳細ページで、頒布物の「カートに入れる」を押すと追加されます。</p>`}`;
+      : `<p class="memo-empty">${t("cart.empty")}</p>`}`;
   }
 
   // ===== メモ一覧（メモを書いたサークルだけ。スペース順） =====
@@ -502,8 +522,8 @@
       return a1 < b1 ? -1 : a1 > b1 ? 1 : a2 - b2;
     });
     $("#view-memo").innerHTML = `
-      <h2 class="memo-page-title">${icon("memo")}メモ一覧<small>${list.length}件</small></h2>
-      <p class="hint">メモはこのブラウザにだけ保存されています。サークルを押すと詳細ページでメモを編集できます。</p>
+      <h2 class="memo-page-title">${icon("memo")}${t("memo.title")}<small>${t("memo.count", { n: list.length })}</small></h2>
+      <p class="hint">${t("memo.hint")}</p>
       ${list.length ? `<ul class="memo-list">${list.map((c) => `
         <li class="memo-item" data-idx="${circles.indexOf(c)}" style="${blockVars(blockOf(c))}">
           ${favStar(c)}
@@ -511,23 +531,33 @@
           <h3>${esc(c.name)}</h3>
           <p class="memo-text">${esc(my(c).memo)}</p>
         </li>`).join("")}</ul>`
-        : `<p class="memo-empty">まだメモはありません。サークルの詳細ページの「自分用メモ」に書くと、ここに一覧で表示されます。</p>`}`;
+        : `<p class="memo-empty">${t("memo.empty")}</p>`}`;
   }
 
   // ===== 概要 =====
   function linkify(s) {
     return esc(s).replace(/https?:\/\/[^\s<>"']+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, "<br>");
   }
-  function renderAbout(rows) {
-    const html = rows.filter((r) => val(r, "見出し") || val(r, "本文")).map((r) =>
-      `<section class="about-sec">${val(r, "見出し") ? `<h2>${esc(val(r, "見出し"))}</h2>` : ""}<p>${linkify(val(r, "本文"))}</p></section>`).join("");
-    $("#view-about").innerHTML = html || "<p>概要情報はまだありません。</p>";
+  let aboutRows = [];
+  function renderAbout(rows = aboutRows) {
+    aboutRows = rows;
+    const secs = rows.map((r) => ({ h: val(r, "見出し"), b: val(r, "本文") })).filter((x) => x.h || x.b);
+    let any = false;
+    const html = secs.map(({ h, b }) => {
+      const done = !!(trOf(h) || trOf(b));
+      if (done) any = true;
+      // 翻訳があるときは、その下に原文（日本語）を折りたたんで付ける
+      const orig = done ? `<details class="about-orig" lang="ja"><summary>${esc(t("about.orig"))}</summary>${h ? `<p class="orig-h">${esc(h)}</p>` : ""}${b ? `<p>${linkify(b)}</p>` : ""}</details>` : "";
+      return `<section class="about-sec">${h ? `<h2>${esc(tr(h))}</h2>` : ""}${b ? `<p>${linkify(tr(b))}</p>` : ""}${orig}</section>`;
+    }).join("");
+    const note = lang !== "ja" && secs.length ? `<p class="mt-note">${icon("info")}<span>${esc(t(any ? "about.mt" : "about.noTr"))}</span></p>` : "";
+    $("#view-about").innerHTML = html ? note + html : `<p>${esc(t("about.none"))}</p>`;
   }
 
   // ===== 詳細 =====
   function linkList(c) {
     // 各欄に複数URL（改行区切り）が入っていてもOK
-    const links = [["お品書き", c.menu, "menu"], ["告知", c.notice, "notice"]].flatMap(([t, v, ic]) => {
+    const links = [[t("link.menu"), c.menu, "menu"], [t("link.notice"), c.notice, "notice"]].flatMap(([t, v, ic]) => {
       const ls = parseLinks(v);
       // 1件なら「お品書き」、複数なら「お品書き（代表者名）」（行頭に名前があればそれを優先）
       return ls.map((l, k) => [ls.length === 1 ? t : `${t}（${l.label || c.owners[k] || k + 1}）`, l.url, ic]);
@@ -549,23 +579,23 @@
 
   function voicesHtml(vs) {
     const cur = $("#f-voice").value;
-    const chips = vs.map((v, k) => `<li${k >= VOICE_SHOW ? " class=more" : ""}><button class="voice-tag${v === cur ? " on" : ""}" data-voice="${esc(v)}" title="「${esc(v)}」で絞り込む"><span class="hash">#</span>${esc(v)}</button></li>`).join("");
-    const more = vs.length > VOICE_SHOW ? `<button class="voice-more" data-rest="${vs.length - VOICE_SHOW}">＋ 他${vs.length - VOICE_SHOW}件を表示</button>` : "";
-    return `<div class="voices"><ul class="voice-list" aria-label="使用音源">${chips}</ul>${more}</div>`;
+    const chips = vs.map((v, k) => `<li${k >= VOICE_SHOW ? " class=more" : ""}><button class="voice-tag${v === cur ? " on" : ""}" data-voice="${esc(v)}" title="${esc(t("voice.filter", { v }))}"><span class="hash">#</span>${esc(v)}</button></li>`).join("");
+    const more = vs.length > VOICE_SHOW ? `<button class="voice-more" data-rest="${vs.length - VOICE_SHOW}">${esc(t("voice.more", { n: vs.length - VOICE_SHOW }))}</button>` : "";
+    return `<div class="voices"><ul class="voice-list" aria-label="${esc(t("voice.list"))}">${chips}</ul>${more}</div>`;
   }
 
   const NOTE_CLAMP = 6; // 備考がこれより長い行数なら「続きを読む」で折りたたむ
   function itemHtml(i) {
     const long = i.note && (lines(i.note).length > NOTE_CLAMP || i.note.length > 180);
     const sample = !i.sample ? "" : safeUrl(i.sample)
-      ? `<a class="item-sample" href="${esc(i.sample)}" target="_blank" rel="noopener">${icon("search")} 見本を見る</a>`
+      ? `<a class="item-sample" href="${esc(i.sample)}" target="_blank" rel="noopener">${icon("search")} ${t("sample")}</a>`
       : `<span class="item-sample">${esc(i.sample)}</span>`;
     return `<li class="item">
-      ${i.kind || i.status ? `<div class="item-tags">${statusBadge(i.status)}${i.kind ? `<span class="item-kind">${icon("tag")}${esc(i.kind)}</span>` : ""}</div>` : ""}
+      ${i.kind || i.status ? `<div class="item-tags">${statusBadge(i.status)}${i.kind ? `<span class="item-kind">${icon("tag")}${esc(tr(i.kind))}</span>` : ""}</div>` : ""}
       <h3 class="item-name">${esc(i.name)}</h3>
       ${i.price ? `<div class="item-price">${priceHtml(i.price)}</div>` : ""}
       ${i.voices.length ? `<div class="item-sec">${voicesHtml(i.voices)}</div>` : ""}
-      ${i.note ? `<div class="item-sec item-note-wrap"><span class="item-label">備考</span><p class="item-note${long ? " clamp" : ""}">${linkify(i.note)}</p>${long ? `<button class="note-more">${icon("down")} 続きを読む</button>` : ""}</div>` : ""}
+      ${i.note ? `<div class="item-sec item-note-wrap"><span class="item-label">${t("note")}</span><p class="item-note${long ? " clamp" : ""}">${linkify(i.note)}</p>${long ? `<button class="note-more">${icon("down")} ${t("more")}</button>` : ""}</div>` : ""}
       <div class="item-foot">${detailCircle ? cartBtnHtml(detailCircle, i) : ""}${sample}</div>
     </li>`;
   }
@@ -579,7 +609,7 @@
     const loose = c.voices.filter((v) => !c.items.some((i) => i.voices.includes(v)));
     const mini = onMap ? mapContent({ focus: c.spaces }) : null;
     $("#detail-body").innerHTML = `
-      ${mini ? `<div class="mini-map" title="押すと配置図ページで表示"><svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${mini.html}</svg></div>` : ""}
+      ${mini ? `<div class="mini-map" title="${t("mini.hint")}"><svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${mini.html}</svg></div>` : ""}
       <div class="d-head">
         ${cutHtml(c)}
         <div style="flex:1;min-width:200px">
@@ -587,31 +617,31 @@
           <h2 class="d-title">${esc(c.name)} ${favStar(c)}</h2>
           <div class="d-info">
           <dl class="meta">
-            <dt>代表者</dt><dd>${esc(c.owner) || "-"}</dd>
+            <dt>${t("detail.rep")}</dt><dd>${esc(c.owner) || "-"}</dd>
             <dt>X</dt><dd>${c.twitters.length ? c.twitters.map((t, k) => {
               const who = c.twitters.length > 1 ? (t.label || c.owners[k] || "") : "";
               return link(t.url, "@" + t.id) + (who ? `<span class="tw-label">（${esc(who)}）</span>` : "");
             }).join("<br>") : "-"}</dd>
-            ${loose.length ? `<dt>音源</dt><dd>${voicesHtml(loose)}</dd>` : ""}
+            ${loose.length ? `<dt>${t("detail.voice")}</dt><dd>${voicesHtml(loose)}</dd>` : ""}
           </dl>
           <div class="d-actions">
             ${linkList(c)}
-            ${onMap ? `<button class="to-map" data-space="${esc(onMap)}">${icon("pin")} 配置図で場所を見る</button>` : ""}
+            ${onMap ? `<button class="to-map" data-space="${esc(onMap)}">${icon("pin")} ${t("toMap")}</button>` : ""}
           </div>
           </div>
         </div>
       </div>
-      <h3 class="items-title">頒布物<small>${c.items.length ? c.items.length + "件" : ""}</small></h3>
-      ${c.items.length ? `<ul class="item-list">${c.items.map(itemHtml).join("")}</ul>` : `<p class="no-items">頒布物情報はまだありません</p>`}
+      <h3 class="items-title">${t("items.title")}<small>${c.items.length ? t("items.count", { n: c.items.length }) : ""}</small></h3>
+      ${c.items.length ? `<ul class="item-list">${c.items.map(itemHtml).join("")}</ul>` : `<p class="no-items">${t("items.none")}</p>`}
       <div class="memo-box">
-        <label for="memo-input">${icon("memo")} 自分用メモ <small>（このブラウザにだけ保存されます）</small></label>
-        <textarea id="memo-input" data-idx="${circles.indexOf(c)}" rows="3" placeholder="買いたいもの、予算、回る順番など">${esc(my(c).memo || "")}</textarea>
+        <label for="memo-input">${icon("memo")} ${t("memo.label")} <small>${t("memo.local")}</small></label>
+        <textarea id="memo-input" data-idx="${circles.indexOf(c)}" rows="3" placeholder="${esc(t("memo.ph"))}">${esc(my(c).memo || "")}</textarea>
         <span class="memo-status" aria-live="polite"></span>
       </div>
-      ${c.updated ? `<p class="updated">更新日時(目安)：${esc(c.updated)}</p>` : ""}`;
+      ${c.updated ? `<p class="updated">${t("updated")}${esc(c.updated)}</p>` : ""}`;
     $("#view-detail").setAttribute("style", blockVars(blockOf(c)));
     if (mini) requestAnimationFrame(() => fitMiniMap(c));
-    document.title = `${c.name}（${c.spaceRaw}）｜${CFG.title}`;
+    document.title = `${c.name}（${c.spaceRaw}）｜${siteTitle()}`;
   }
 
   // 詳細ページのミニ配置図：そのサークルのスペースを中心に表示
@@ -660,8 +690,8 @@
   }
 
   function setView(v) {
-    const tab = v === "detail" ? listView : v;
-    document.querySelectorAll(".tabs button, .foot-nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === tab));
+    // 詳細ページではどのタブも選択状態にしない（カート→戻る でカートが選択されたままになるのを防ぐ）
+    document.querySelectorAll(".tabs button, .foot-nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
     for (const k of ["about", "list", "map", "memo", "cart", "detail"]) $("#view-" + k).hidden = v !== k;
     const noFilter = v === "about" || v === "memo" || v === "cart" || v === "detail";
     $("#filter-btn").hidden = noFilter;
@@ -670,7 +700,7 @@
     if (v !== "detail") {
       listView = v;
       detailCircle = null;
-      document.title = CFG.title;
+      document.title = siteTitle();
       if (v === "map") renderMap();
       if (v === "memo") renderMemo();
       if (v === "cart") renderCart();
@@ -704,7 +734,7 @@
   function updateFilterDot() {
     const on = !!($("#q").value.trim() || $("#f-fav").checked || $("#f-new").checked || $("#f-kind").value || $("#f-voice").value);
     $("#filter-btn .icon-dot").hidden = !on;
-    $("#filter-btn").title = on ? "検索・絞り込み（絞り込み中）" : "検索・絞り込み";
+    $("#filter-btn").title = t(on ? "filter.btnOn" : "filter.btn");
   }
 
   function updateFavCount() {
@@ -714,15 +744,52 @@
   function rerender() {
     for (const id of ["#f-kind", "#f-voice"]) $(id).classList.toggle("active", !!$(id).value); updateFilterDot(); renderList(); if (!$("#view-map").hidden) renderMap(); if (!$("#view-memo").hidden) renderMemo(); if (!$("#view-cart").hidden) renderCart(); }
 
+  // HTML に書いた文言（data-i18n 属性）を今の言語にする
+  function applyStatic() {
+    document.documentElement.lang = HTML_LANG[lang];
+    document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+    document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+    document.querySelectorAll("[data-i18n-label]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); el.title = t(el.dataset.i18nLabel); });
+    $("#site-title").textContent = siteTitle();
+    $("#foot-title").textContent = siteTitle();
+    $("#foot-mt").hidden = lang === "ja";
+    $("#lang-sel").value = lang;
+    $("#lang-code").textContent = { ja: "JA", en: "EN", zh: "中", ko: "한" }[lang];
+    document.querySelectorAll(".foot-lang button").forEach((b) => b.setAttribute("aria-current", b.dataset.lang === lang));
+    updateFilterDot();
+  }
+  let kinds = [];
+  function setLang(l) {
+    if (!LANGS.includes(l)) return;
+    lang = l;
+    try { localStorage.setItem("lang", l); } catch {}
+    applyStatic();
+    // 種別の選択肢（値は原文のまま、表示だけ翻訳）
+    $("#f-kind").querySelectorAll("option[value]").forEach((o) => { if (o.value) o.textContent = tr(o.value); });
+    renderAbout();
+    rerender();
+    if (detailCircle && !$("#view-detail").hidden) renderDetail(detailCircle);
+    else document.title = siteTitle();
+  }
+
   async function init() {
-    document.title = CFG.title;
-    $("#site-title").textContent = CFG.title;
-    $("#status").textContent = "読み込み中…";
-    const [cRows, lRows, aRows] = await Promise.all([
+    applyStatic();
+    $("#status").textContent = t("loading");
+    const [cRows, lRows, aRows, tRows] = await Promise.all([
       loadCsv(CFG.circlesCsvUrl, CFG.fallbackCirclesCsv),
       loadCsv(CFG.layoutCsvUrl, CFG.fallbackLayoutCsv).catch(() => []),
       loadCsv(CFG.aboutCsvUrl, CFG.fallbackAboutCsv).catch(() => []),
+      CFG.translationsCsvUrl ? loadCsv(CFG.translationsCsvUrl, "").catch(() => []) : [],
     ]);
+    // 翻訳シート：「原文」「EN」「ZH」「KO」列（大文字小文字は問わない）
+    for (const r of tRows) {
+      const k = normKey(val(r, "原文")); if (!k) continue;
+      const get = (n) => normKey(val(r, n) || val(r, n.toLowerCase()));
+      const bad = (x) => !x || /^#(VALUE|N\/A|ERROR|NAME)/i.test(x) || /^(Loading|読み込み中)/i.test(x);
+      const e = {}; for (const [l, n] of [["en", "EN"], ["zh", "ZH"], ["ko", "KO"]]) { const x = get(n); if (!bad(x)) e[l] = x; }
+      mt.set(k, e);
+    }
     circles = buildCircles(cRows);
     for (const c of circles) for (const s of c.spaces) bySpace.set(s, c);
     layout = lRows.map((r) => ({
@@ -731,8 +798,8 @@
       w: +val(r, "幅") || 1, h: +val(r, "高さ") || 1, label: val(r, "ラベル"), color: val(r, "色"), size: +val(r, "文字サイズ") || 0,
     }));
     renderAbout(aRows);
-    const kinds = [...new Set(circles.flatMap((c) => c.items.map((i) => i.kind)).filter(Boolean))];
-    $("#f-kind").insertAdjacentHTML("beforeend", kinds.map((k) => `<option>${esc(k)}</option>`).join(""));
+    kinds = [...new Set(circles.flatMap((c) => c.items.map((i) => i.kind)).filter(Boolean))];
+    $("#f-kind").insertAdjacentHTML("beforeend", kinds.map((k) => `<option value="${esc(k)}">${esc(tr(k))}</option>`).join(""));
     // 音源の絞り込み：扱っているサークルが多い順
     const vc = new Map();
     for (const c of circles) for (const v of c.voices) vc.set(v, (vc.get(v) || 0) + 1);
@@ -766,8 +833,8 @@
       const b = e.target.closest(".cart-add"); if (!b) return;
       const c = circles[b.dataset.idx], item = c.items[b.dataset.item];
       // 入っていなければ追加、入っていれば取り除く
-      if (cartQtyOf(c, item)) { removeFromCart(c, item); toast(`「${item.name}」をカートから外しました`); }
-      else { addToCart(c, item); toast(`カートに追加しました！`, "カートを見る"); }
+      if (cartQtyOf(c, item)) { removeFromCart(c, item); toast(t("toast.removed", { name: item.name })); }
+      else { addToCart(c, item); toast(t("toast.added"), t("toast.go")); }
       b.outerHTML = cartBtnHtml(c, item);
     });
     // ミニ配置図：他のサークルのスペースを押すとそのサークルへ、それ以外は配置図ページへ
@@ -789,14 +856,16 @@
     if (CFG.officialSiteUrl) $("#foot-official").href = CFG.officialSiteUrl; else $("#foot-official").parentElement.hidden = true;
     if (CFG.officialXUrl) $("#foot-official-x").href = CFG.officialXUrl; else $("#foot-official-x").parentElement.hidden = true;
     if (CFG.adminXUrl) $("#foot-admin").href = CFG.adminXUrl; else $("#foot-admin").parentElement.hidden = true;
-    $("#foot-title").textContent = CFG.title;
+    // 言語の切り替え（ヘッダーのボタンとフッター）
+    $("#lang-sel").addEventListener("change", (e) => setLang(e.target.value));
+    document.querySelectorAll(".foot-lang button").forEach((b) => b.addEventListener("click", () => { setLang(b.dataset.lang); window.scrollTo(0, 0); }));
     // カートページの操作
     const cartEntry = (id) => cart.find((x) => x.id === id);
     $("#view-cart").addEventListener("click", (e) => {
       const t = e.target.closest("button"); if (!t) return;
       if (t.classList.contains("cart-circle") && t.dataset.idx) return openDetail(circles[t.dataset.idx]);
       if (t.classList.contains("cart-clear")) {
-        if (!confirm("カートの中身をすべて削除しますか？")) return;
+        if (!confirm(t("cart.confirm"))) return;
         cart = [];
       } else {
         const en = cartEntry(t.dataset.id); if (!en) return;
@@ -843,7 +912,7 @@
       st.textContent = "…";
       clearTimeout(memoTimer);
       memoTimer = setTimeout(() => {
-        st.textContent = saveMine(c, { memo: e.target.value.trim() ? e.target.value : "" }) ? "保存しました" : "保存できませんでした（ブラウザの設定を確認してください）";
+        st.textContent = saveMine(c, { memo: e.target.value.trim() ? e.target.value : "" }) ? t("memo.saved") : t("memo.fail");
         rerender();
       }, 400);
     });
@@ -869,13 +938,13 @@
       const vm = e.target.closest(".voice-more");
       if (vm) {
         const box = vm.closest(".voices"), open = box.classList.toggle("open");
-        vm.textContent = open ? "－ 折りたたむ" : `＋ 他${vm.dataset.rest}件を表示`;
+        vm.textContent = open ? "－ " + t("less") : t("voice.more", { n: vm.dataset.rest });
         return;
       }
       const nm = e.target.closest(".note-more");
       if (nm) {
         const open = nm.previousElementSibling.classList.toggle("clamp") === false;
-        nm.innerHTML = open ? icon("up") + " 折りたたむ" : icon("down") + " 続きを読む";
+        nm.innerHTML = open ? icon("up") + " " + esc(t("less")) : icon("down") + " " + esc(t("more"));
         return;
       }
       const btn = e.target.closest(".to-map");
@@ -905,5 +974,5 @@
     route();
   }
 
-  init().catch((e) => { $("#status").textContent = "データの読み込みに失敗しました：" + e.message; console.error(e); });
+  init().catch((e) => { $("#status").textContent = t("loadFail") + e.message; console.error(e); });
 })();

@@ -114,6 +114,11 @@
 
   // ===== ピクトグラム（SVGアイコン。文字色に合わせて色が変わる） =====
   const ICON_PATHS = {
+    cart: '<path d="M3 4h2.2l2.3 11h10.3l2.2-8H6.6"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/>',
+    check: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.2l2.5 2.5 4.9-5"/>',
+    trash: '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/>',
+    plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+    minus: '<path d="M5.5 12h13"/>',
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     pin: '<path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
@@ -137,6 +142,51 @@
     if (!v.fav && !v.memo) delete mine[k]; else mine[k] = v;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(mine)); return true; } catch { return false; }
   }
+  // ===== カート（買いたい頒布物リスト。このブラウザにだけ保存） =====
+  const CART_KEY = "utateruno-cart-v1";
+  let cart = [];
+  try { cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]"); if (!Array.isArray(cart)) cart = []; } catch { cart = []; }
+  const saveCart = () => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {} updateCartCount(); };
+  // 価格欄 → 選択肢 [{label, amount, text}]。「500」「セット 1,200円」「無料」など。数字のない行は説明扱い
+  function priceOptions(p) {
+    return lines(p).flatMap((x) => {
+      const n = x.normalize("NFKC");
+      if (/無料|free/i.test(n) && !/\d/.test(n)) return [{ label: n.replace(/無料|free/ig, "").trim(), amount: 0, text: x }];
+      const nums = n.match(/\d[\d,]*/g);
+      if (!nums) return [];
+      const last = nums[nums.length - 1];
+      const label = n.slice(0, n.lastIndexOf(last)).replace(/[¥￥\\:：\s]+$/, "").trim();
+      return [{ label, amount: Number(last.replace(/,/g, "")), text: x }];
+    });
+  }
+  const yen = (n) => "¥" + Number(n).toLocaleString();
+  // カートの1件 → 今のスプレッドシートの情報（見つからなければ保存時の情報）
+  function cartInfo(e) {
+    const c = circles.find((x) => myKey(x) === e.circle) || null;
+    const it = c ? c.items.find((i) => i.name === e.item) : null;
+    const opts = it ? priceOptions(it.price) : [];
+    const opt = opts[e.opt] || opts[0] || null;
+    return { c, it, opts, opt, amount: it ? (opt ? opt.amount : null) : (e.amount ?? null) };
+  }
+  function addToCart(c, item) {
+    const ex = cart.find((e) => e.circle === myKey(c) && e.item === item.name && !e.done);
+    if (ex) ex.qty++;
+    else {
+      const opt = priceOptions(item.price)[0];
+      cart.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), circle: myKey(c), name: c.name, space: c.spaceRaw, item: item.name, opt: 0, amount: opt ? opt.amount : null, qty: 1, done: false });
+    }
+    saveCart();
+  }
+  const cartQtyOf = (c, item) => cart.filter((e) => e.circle === myKey(c) && e.item === item.name).reduce((a, e) => a + e.qty, 0);
+  function updateCartCount() {
+    const n = cart.filter((e) => !e.done).reduce((a, e) => a + e.qty, 0);
+    document.querySelectorAll(".cart-count").forEach((el) => { el.textContent = n; el.hidden = !n; });
+  }
+  function cartBtnHtml(c, item) {
+    const q = cartQtyOf(c, item);
+    return `<button class="cart-add${q ? " in" : ""}" data-idx="${circles.indexOf(c)}" data-item="${c.items.indexOf(item)}">${icon(q ? "check" : "cart")}${q ? `カートに追加済み（${q}）` : "カートに入れる"}</button>`;
+  }
+
   const favStar = (c) => `<button class="fav-btn${my(c).fav ? " on" : ""}" data-idx="${circles.indexOf(c)}" aria-pressed="${!!my(c).fav}" title="お気に入り" aria-label="お気に入り">${icon("star")}</button>`;
 
   function filtered() {
@@ -370,6 +420,59 @@
     });
   }
 
+  // ===== カートページ =====
+  function renderCart() {
+    const rows = cart.map((e) => ({ e, ...cartInfo(e) }));
+    const groups = new Map();
+    for (const r of rows) {
+      const k = r.e.circle;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(r);
+    }
+    const sortKey = (rs) => rs[0].c ? spaceKey(rs[0].c) : ["\uffff", 999];
+    const gs = [...groups.values()].sort((a, b) => { const [a1, a2] = sortKey(a), [b1, b2] = sortKey(b); return a1 < b1 ? -1 : a1 > b1 ? 1 : a2 - b2; });
+    const sum = (f) => rows.filter(f).reduce((a, r) => a + (r.amount ?? 0) * r.e.qty, 0);
+    const total = sum(() => true), bought = sum((r) => r.e.done), unknown = rows.filter((r) => r.amount == null).length;
+    const itemRow = (r) => {
+      const e = r.e;
+      const sel = r.opts.length > 1
+        ? `<select class="cart-opt" data-id="${e.id}" aria-label="種類・価格">${r.opts.map((o, k) => `<option value="${k}"${k === (r.opts[e.opt] ? e.opt : 0) ? " selected" : ""}>${esc(o.label || "通常")}　${yen(o.amount)}</option>`).join("")}</select>` : "";
+      return `<li class="cart-item${e.done ? " done" : ""}">
+        <div class="cart-item-main">
+          ${r.it?.kind ? `<span class="cart-kind">${esc(r.it.kind)}</span>` : ""}
+          <h4 class="cart-item-name">${esc(e.item)}</h4>
+          ${sel}
+          <div class="cart-unit">${r.amount == null ? "価格未定" : `${yen(r.amount)} × ${e.qty}`}${!r.it ? `<span class="cart-missing">（現在の掲載情報に見つかりません）</span>` : ""}</div>
+        </div>
+        <div class="cart-ctrl">
+          <div class="qty"><button class="qty-btn" data-id="${e.id}" data-d="-1" aria-label="1つ減らす"${e.qty <= 1 ? " disabled" : ""}>${icon("minus")}</button><span>${e.qty}</span><button class="qty-btn" data-id="${e.id}" data-d="1" aria-label="1つ増やす">${icon("plus")}</button></div>
+          <button class="done-btn${e.done ? " on" : ""}" data-id="${e.id}" aria-pressed="${e.done}">${icon("check")}${e.done ? "購入済み" : "未購入"}</button>
+          <button class="del-btn" data-id="${e.id}" aria-label="カートから削除" title="削除">${icon("trash")}</button>
+        </div>
+        <div class="cart-sub">${r.amount == null ? "" : yen(r.amount * e.qty)}</div>
+      </li>`;
+    };
+    $("#view-cart").innerHTML = `
+      <h2 class="memo-page-title">${icon("cart")}カート<small>${rows.reduce((a, r) => a + r.e.qty, 0)}点</small></h2>
+      <p class="hint">買いたい頒布物のメモ用です（実際の購入・予約はできません）。このブラウザにだけ保存されます。</p>
+      ${rows.length ? `
+        ${gs.map((rs) => {
+          const c = rs[0].c, g = c ? blockOf(c) : "";
+          return `<section class="cart-group" style="${blockVars(g)}">
+            <button class="cart-circle" ${c ? `data-idx="${circles.indexOf(c)}"` : "disabled"}><span class="space">${esc(c ? c.spaceRaw : rs[0].e.space)}</span><b>${esc(c ? c.name : rs[0].e.name)}</b>${c ? icon("down", "go") : ""}</button>
+            <ul class="cart-items">${rs.map(itemRow).join("")}</ul>
+          </section>`;
+        }).join("")}
+        <div class="cart-summary">
+          <div class="cs-row"><span>合計</span><b>${yen(total)}</b></div>
+          <div class="cs-row sub"><span>購入済み</span><span>${yen(bought)}</span></div>
+          <div class="cs-row sub"><span>残り（未購入）</span><span>${yen(total - bought)}</span></div>
+          ${unknown ? `<p class="cs-note">※価格未定の${unknown}件は合計に含まれていません</p>` : ""}
+          <button class="cart-clear">${icon("trash")}カートを空にする</button>
+        </div>`
+      : `<p class="memo-empty">カートは空です。サークルの詳細ページで、頒布物の「カートに入れる」を押すと追加されます。</p>`}`;
+  }
+
   // ===== メモ一覧（メモを書いたサークルだけ。スペース順） =====
   function renderMemo() {
     const list = circles.filter((c) => (my(c).memo || "").trim()).sort((x, y) => {
@@ -441,7 +544,7 @@
       ${i.price ? `<div class="item-price">${priceHtml(i.price)}</div>` : ""}
       ${i.voices.length ? `<div class="item-sec">${voicesHtml(i.voices)}</div>` : ""}
       ${i.note ? `<div class="item-sec item-note-wrap"><span class="item-label">備考</span><p class="item-note${long ? " clamp" : ""}">${linkify(i.note)}</p>${long ? `<button class="note-more">${icon("down")} 続きを読む</button>` : ""}</div>` : ""}
-      ${sample ? `<div class="item-foot">${sample}</div>` : ""}
+      <div class="item-foot">${detailCircle ? cartBtnHtml(detailCircle, i) : ""}${sample}</div>
     </li>`;
   }
 
@@ -522,8 +625,8 @@
   function setView(v) {
     const tab = v === "detail" ? listView : v;
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === tab));
-    for (const k of ["about", "list", "map", "memo", "detail"]) $("#view-" + k).hidden = v !== k;
-    const noFilter = v === "about" || v === "memo" || v === "detail";
+    for (const k of ["about", "list", "map", "memo", "cart", "detail"]) $("#view-" + k).hidden = v !== k;
+    const noFilter = v === "about" || v === "memo" || v === "cart" || v === "detail";
     $("#filter-btn").hidden = noFilter;
     $("#filters").hidden = noFilter || !filtersOpen;
     $("#status").hidden = noFilter;
@@ -533,6 +636,7 @@
       document.title = CFG.title;
       if (v === "map") renderMap();
       if (v === "memo") renderMemo();
+      if (v === "cart") renderCart();
       try { localStorage.setItem("view", v); } catch {}
     }
   }
@@ -571,7 +675,7 @@
     $("#fav-count").textContent = n ? `（${n}）` : "";
   }
   function rerender() {
-    for (const id of ["#f-kind", "#f-voice"]) $(id).classList.toggle("active", !!$(id).value); updateFilterDot(); renderList(); if (!$("#view-map").hidden) renderMap(); if (!$("#view-memo").hidden) renderMemo(); }
+    for (const id of ["#f-kind", "#f-voice"]) $(id).classList.toggle("active", !!$(id).value); updateFilterDot(); renderList(); if (!$("#view-map").hidden) renderMap(); if (!$("#view-memo").hidden) renderMemo(); if (!$("#view-cart").hidden) renderCart(); }
 
   async function init() {
     document.title = CFG.title;
@@ -620,6 +724,38 @@
       const nav = $(".group-nav") ? $(".group-nav").offsetHeight : 0;
       if (sec) window.scrollTo({ top: sec.getBoundingClientRect().top + scrollY - hdr - nav - 8, behavior: "smooth" });
     });
+    // カート：詳細ページの「カートに入れる」
+    $("#view-detail").addEventListener("click", (e) => {
+      const b = e.target.closest(".cart-add"); if (!b) return;
+      const c = circles[b.dataset.idx], item = c.items[b.dataset.item];
+      addToCart(c, item);
+      b.outerHTML = cartBtnHtml(c, item);
+    });
+    // カートページの操作
+    const cartEntry = (id) => cart.find((x) => x.id === id);
+    $("#view-cart").addEventListener("click", (e) => {
+      const t = e.target.closest("button"); if (!t) return;
+      if (t.classList.contains("cart-circle") && t.dataset.idx) return openDetail(circles[t.dataset.idx]);
+      if (t.classList.contains("cart-clear")) {
+        if (!confirm("カートの中身をすべて削除しますか？")) return;
+        cart = [];
+      } else {
+        const en = cartEntry(t.dataset.id); if (!en) return;
+        if (t.classList.contains("qty-btn")) en.qty = Math.max(1, en.qty + Number(t.dataset.d));
+        else if (t.classList.contains("done-btn")) en.done = !en.done;
+        else if (t.classList.contains("del-btn")) cart = cart.filter((x) => x !== en);
+        else return;
+      }
+      saveCart(); renderCart();
+    });
+    $("#view-cart").addEventListener("change", (e) => {
+      if (!e.target.classList.contains("cart-opt")) return;
+      const en = cartEntry(e.target.dataset.id); if (!en) return;
+      en.opt = Number(e.target.value);
+      const info = cartInfo(en); en.amount = info.amount;
+      saveCart(); renderCart();
+    });
+    $("#cart-btn").addEventListener("click", () => { setMenuOpen(false); leaveDetail("cart"); window.scrollTo(0, 0); });
     $("#view-memo").addEventListener("click", (e) => {
       if (e.target.closest(".fav-btn")) return;
       const it = e.target.closest(".memo-item"); if (it) openDetail(circles[it.dataset.idx]);
@@ -703,8 +839,9 @@
     window.addEventListener("resize", setHdr);
     if (window.ResizeObserver) new ResizeObserver(setHdr).observe($("header"));
     updateFavCount();
+    updateCartCount();
     renderList();
-    listView = ["about", "list", "map", "memo"].includes(saved) ? saved : "about";
+    listView = ["about", "list", "map", "memo", "cart"].includes(saved) ? saved : "about";
     // URL末尾 #A-01 で直接そのサークルのページを開ける（共有用）
     route();
   }

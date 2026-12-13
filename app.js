@@ -253,6 +253,14 @@
       return (!f.voice || c.voices.includes(f.voice)) && f.words.every((w) => c.text.includes(w) || memo.includes(w));
     });
   }
+  // 一覧の音源：絞り込み中の音源を先頭に、最大 HIT_VOICES 個まで。残りは「ほかN件」
+  const HIT_VOICES = 3;
+  function voicesShort(vs, cur) {
+    if (!vs.length) return "";
+    const list = cur && vs.includes(cur) ? [cur, ...vs.filter((v) => v !== cur)] : vs;
+    const shown = list.slice(0, HIT_VOICES), rest = list.length - shown.length;
+    return `<span class="hit-voices">${shown.map((v) => `<span${v === cur ? ' class="on"' : ""}>#${esc(v)}</span>`).join("")}${rest > 0 ? `<span class="hit-rest">${esc(t("hit.more", { n: rest }))}</span>` : ""}</span>`;
+  }
   // 絞り込み中の一覧：サークルごとに、当てはまる頒布物を並べる（カートと同じ見た目）
   function hitGroupHtml(c, f) {
     const idx = circles.indexOf(c), its = matchItems(c, f);
@@ -260,7 +268,7 @@
         <span class="hit-main">
           ${i.kind || i.status ? `<span class="cart-kind">${statusBadge(i.status)}${esc(tr(i.kind))}</span>` : ""}
           <span class="cart-item-name">${esc(i.name)}</span>
-          ${i.voices.length ? `<span class="hit-voices">${i.voices.map((v) => `<span${v === f.voice ? ' class="on"' : ""}>#${esc(v)}</span>`).join("")}</span>` : ""}
+          ${voicesShort(i.voices, f.voice)}
         </span>
         ${i.price ? `<span class="hit-price">${priceHtml(i.price)}</span>` : ""}
         ${icon("down", "go")}

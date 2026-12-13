@@ -583,3 +583,5 @@ html:lang(ko) body { font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto 
 /* 詳細ページで、絞り込み結果から選んだ頒布物を一瞬目立たせる */
 @keyframes item-flash { 0%, 40% { box-shadow: 0 0 0 3px var(--gd, var(--primary)); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .item.flash { animation: item-flash 2s ease-out; }
+.hit-voices > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hit-rest { color: var(--gd); font-weight: 700; }

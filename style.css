@@ -425,3 +425,20 @@ header { position: sticky; }
   #view-detail .item-price { font-size: 1rem; }
   #view-detail .item-note { font-size: .8rem; }
 }
+
+/* お品書き・告知・配置図ボタン：同じ大きさ・デザインで横並び（PC・スマホ共通） */
+#view-detail .d-actions { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+#view-detail .d-actions .links { display: contents; }
+#view-detail .d-actions .links a, #view-detail .d-actions .to-map {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; height: 40px; box-sizing: border-box;
+  padding: 0 18px; border: none; border-radius: 999px; background: var(--gd); color: #fff;
+  font: inherit; font-size: .9rem; font-weight: 700; line-height: 1; text-decoration: none; cursor: pointer;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--gd) 70%, #000); transition: transform .08s, box-shadow .08s;
+}
+#view-detail .d-actions .links a:hover, #view-detail .d-actions .to-map:hover { background: color-mix(in srgb, var(--gd) 88%, #000); color: #fff; }
+#view-detail .d-actions .links a:active, #view-detail .d-actions .to-map:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--gd) 70%, #000); }
+#view-detail .d-actions .ico { width: 1.1em; height: 1.1em; vertical-align: 0; }
+@media (min-width: 701px) { #view-detail .d-actions { margin-top: 0; } }
+@media (max-width: 560px) {
+  #view-detail .d-actions .links a, #view-detail .d-actions .to-map { height: 38px; padding: 0 14px; font-size: .82rem; }
+}

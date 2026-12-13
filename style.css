@@ -585,3 +585,4 @@ html:lang(ko) body { font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto 
 .item.flash { animation: item-flash 2s ease-out; }
 .hit-voices > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hit-rest { color: var(--gd); font-weight: 700; }
+.foot-copy { margin: 14px 0 0; font-size: .75rem; color: var(--muted); letter-spacing: .02em; }

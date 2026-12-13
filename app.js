@@ -123,6 +123,9 @@
     }
     for (const c of circles) {
       c.hasNew = c.items.some((i) => i.status.includes("新"));
+      const norm = (a) => a.join(" ").normalize("NFKC").toLowerCase();
+      c.baseText = norm([c.spaceRaw, ...c.spaces, c.name, c.owner, ...c.twitters.map((t) => t.id)]);
+      for (const i of c.items) i.text = norm([i.name, i.kind, i.note, ...i.voices]);
       c.text = [c.spaceRaw, ...c.spaces, c.name, c.owner, ...c.twitters.map((t) => t.id), ...c.items.flatMap((i) => [i.name, i.kind, i.note]), ...c.voices].join(" ").normalize("NFKC").toLowerCase();
     }
     return circles;
@@ -221,15 +224,51 @@
 
   const favStar = (c) => `<button class="fav-btn${my(c).fav ? " on" : ""}" data-idx="${circles.indexOf(c)}" aria-pressed="${!!my(c).fav}" title="${t("fav")}" aria-label="${t("fav")}">${icon("star")}</button>`;
 
-  function filtered() {
+  // 今の検索・絞り込みの条件
+  function filterState() {
     const q = $("#q").value.normalize("NFKC").toLowerCase().trim();
-    const fNew = $("#f-new").checked, fFav = $("#f-fav").checked, kind = $("#f-kind").value, voice = $("#f-voice").value;
-    return circles.filter((c) =>
-      (!q || q.split(/\s+/).every((w) => c.text.includes(w) || (my(c).memo || "").normalize("NFKC").toLowerCase().includes(w))) &&
-      (!fFav || my(c).fav) &&
-      (!voice || c.voices.includes(voice)) &&
-      (!fNew || c.hasNew) &&
-      (!kind || c.items.some((i) => i.kind === kind)));
+    return { words: q ? q.split(/\s+/) : [], fNew: $("#f-new").checked, fFav: $("#f-fav").checked, kind: $("#f-kind").value, voice: $("#f-voice").value };
+  }
+  // 頒布物単位の条件（種別・音源・新刊・検索語）に合う頒布物
+  function matchItems(c, f = filterState()) {
+    const memo = (my(c).memo || "").normalize("NFKC").toLowerCase();
+    return c.items.filter((i) =>
+      (!f.kind || i.kind === f.kind) &&
+      (!f.voice || i.voices.includes(f.voice)) &&
+      (!f.fNew || i.status.includes("新")) &&
+      f.words.every((w) => i.text.includes(w) || c.baseText.includes(w) || memo.includes(w)) &&
+      // 検索語だけのときは、頒布物そのものに当たったものだけ（サークル名で当たったときに全部並ばないように）
+      (!f.words.length || f.kind || f.voice || f.fNew || f.words.some((w) => i.text.includes(w))));
+  }
+  const itemFilterOn = (f) => !!(f.kind || f.voice || f.fNew || f.words.length);
+  function filtered() {
+    const f = filterState();
+    return circles.filter((c) => {
+      if (f.fFav && !my(c).fav) return false;
+      if (!itemFilterOn(f)) return true;
+      if (matchItems(c, f).length) return true;
+      const memo = (my(c).memo || "").normalize("NFKC").toLowerCase();
+      // 頒布物に当たらなくても、サークル名・メモ・頒布物に結びつかない音源で当たればサークルだけ表示
+      if (f.kind || f.fNew) return false;
+      return (!f.voice || c.voices.includes(f.voice)) && f.words.every((w) => c.text.includes(w) || memo.includes(w));
+    });
+  }
+  // 絞り込み中の一覧：サークルごとに、当てはまる頒布物を並べる（カートと同じ見た目）
+  function hitGroupHtml(c, f) {
+    const idx = circles.indexOf(c), its = matchItems(c, f);
+    const row = (i) => `<li><button class="hit-item" data-idx="${idx}" data-item="${c.items.indexOf(i)}">
+        <span class="hit-main">
+          ${i.kind || i.status ? `<span class="cart-kind">${statusBadge(i.status)}${esc(tr(i.kind))}</span>` : ""}
+          <span class="cart-item-name">${esc(i.name)}</span>
+          ${i.voices.length ? `<span class="hit-voices">${i.voices.map((v) => `<span${v === f.voice ? ' class="on"' : ""}>#${esc(v)}</span>`).join("")}</span>` : ""}
+        </span>
+        ${i.price ? `<span class="hit-price">${priceHtml(i.price)}</span>` : ""}
+        ${icon("down", "go")}
+      </button></li>`;
+    return `<section class="cart-group hit-group" style="${blockVars(blockOf(c))}">
+      <div class="hit-head">${favStar(c)}<button class="cart-circle" data-idx="${idx}"><span class="space">${esc(c.spaceRaw)}</span><b>${esc(c.name)}</b>${icon("down", "go")}</button></div>
+      ${its.length ? `<ul class="cart-items">${its.map(row).join("")}</ul>` : ""}
+    </section>`;
   }
 
   // サークルカット：config.js の showCuts を true にすると表示（今は非表示）
@@ -270,14 +309,16 @@
       groups.get(g).push(c);
     }
     const gvars = blockVars;
+    const f = filterState(), hitMode = itemFilterOn(f);
     const nav = groups.size > 1 ? `<nav class="group-nav">${[...groups.keys()].map((g) =>
       `<a href="#" data-group="${esc(g)}" style="${gvars(g)}">${esc(groupName(g))}<small>${groups.get(g).length}</small></a>`).join("")}</nav>` : "";
     $("#view-list").innerHTML = list.length ? nav + [...groups].map(([g, cs]) => `
       <section class="group" id="group-${esc(g)}" style="${gvars(g)}">
         <h2 class="group-title"><span class="g-letter">${esc(groupName(g))}</span>${g === "その他" ? "" : esc(t("list.block"))}<small>${esc(t("list.circles", { n: cs.length }))}</small></h2>
-        <div class="group-grid">${cs.map(cardHtml).join("")}</div>
+        ${hitMode ? `<div class="hit-list">${cs.map((c) => hitGroupHtml(c, f)).join("")}</div>` : `<div class="group-grid">${cs.map(cardHtml).join("")}</div>`}
       </section>`).join("") : `<p>${esc(t("list.none"))}</p>`;
-    $("#status").textContent = t("status.count", { a: list.length, b: circles.length });
+    const nItems = hitMode ? list.reduce((a, c) => a + matchItems(c, f).length, 0) : 0;
+    $("#status").textContent = t("status.count", { a: list.length, b: circles.length }) + (hitMode ? t("status.items", { n: nItems }) : "");
   }
 
   // ===== 配置図 =====
@@ -663,7 +704,7 @@
     if (!h) return null;
     return bySpace.get(expandSpaces(h)[0]) || circles.find((x) => x.name === h) || null;
   }
-  let listView = "about", inAppNav = false;
+  let listView = "about", inAppNav = false, focusItem = null;
   const scrollPos = {};
   function openDetail(c) {
     if (location.hash === hashOf(c)) return route();
@@ -682,6 +723,14 @@
       renderDetail(c);
       setView("detail");
       window.scrollTo(0, 0);
+      // 絞り込み結果の頒布物から来たときは、その頒布物までスクロールして目立たせる
+      const el = focusItem != null && document.querySelectorAll("#detail-body .item-list > .item")[focusItem];
+      focusItem = null;
+      if (el) {
+        const hdr = getComputedStyle($("header")).position === "sticky" ? $("header").offsetHeight : 0;
+        window.scrollTo(0, el.getBoundingClientRect().top + scrollY - hdr - 12);
+        el.classList.add("flash");
+      }
     } else {
       const wasDetail = !$("#view-detail").hidden;
       setView(listView);
@@ -892,7 +941,9 @@
     });
     $("#view-list").addEventListener("click", (e) => {
       if (e.target.closest(".fav-btn")) return;
-      const card = e.target.closest(".card"); if (card) openDetail(circles[card.dataset.idx]);
+      const hi = e.target.closest(".hit-item");
+      if (hi) { focusItem = Number(hi.dataset.item); return openDetail(circles[hi.dataset.idx]); }
+      const card = e.target.closest(".card, .hit-group .cart-circle"); if (card) openDetail(circles[card.dataset.idx]);
     });
     // お気に入りボタン（一覧・詳細どちらでも）
     document.addEventListener("click", (e) => {

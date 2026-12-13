@@ -558,3 +558,28 @@ header { position: sticky; }
 /* 中国語・韓国語は、その言語の字形のフォントを優先 */
 html:lang(zh-CN) body { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans JP", system-ui, sans-serif; }
 html:lang(ko) body { font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans JP", system-ui, sans-serif; }
+
+/* ===== 絞り込み中の一覧（サークルごとに当てはまる頒布物を表示） ===== */
+.hit-list { display: grid; gap: 12px; }
+.hit-group { margin-top: 0; }
+.hit-head { display: flex; align-items: center; background: var(--gc, var(--primary-soft)); }
+.hit-head .fav-btn { position: static; flex: none; margin-left: 8px; }
+.hit-head .cart-circle { flex: 1; min-width: 0; padding-left: 8px; }
+.hit-item { display: flex; align-items: center; gap: 8px 16px; width: 100%; padding: 12px 16px; border: none; border-top: 1px solid #eee9f3; background: #fff; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.cart-items li:first-child .hit-item { border-top: none; }
+.hit-item:hover { background: color-mix(in srgb, var(--gc, var(--primary-soft)) 35%, #fff); }
+.hit-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hit-main .cart-kind { display: flex; align-items: center; gap: 6px; margin: 0; }
+.hit-main .cart-item-name { font-size: 1rem; }
+.hit-voices { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: .75rem; color: var(--muted); }
+.hit-voices .on { color: #fff; background: var(--gd); border-radius: 999px; padding: 0 7px; font-weight: 700; }
+.hit-price { flex: none; font-weight: 800; text-align: right; white-space: nowrap; font-size: .95rem; }
+.hit-item > .go { flex: none; transform: rotate(-90deg); color: var(--gd); }
+@media (max-width: 560px) {
+  .hit-item { flex-wrap: wrap; position: relative; padding-right: 36px; }
+  .hit-price { flex-basis: 100%; text-align: left; }
+  .hit-item > .go { position: absolute; right: 12px; top: 50%; translate: 0 -50%; }
+}
+/* 詳細ページで、絞り込み結果から選んだ頒布物を一瞬目立たせる */
+@keyframes item-flash { 0%, 40% { box-shadow: 0 0 0 3px var(--gd, var(--primary)); } 100% { box-shadow: 0 0 0 3px transparent; } }
+.item.flash { animation: item-flash 2s ease-out; }

@@ -120,6 +120,8 @@
     memo: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>',
     down: '<path d="M6 9l6 6 6-6"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
+    menu: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8.5h6M9 12h6M9 15.5h4"/>',
+    notice: '<path d="M4 10v4h3l7 4.5v-13L7 10z"/><path d="M17.5 9.5a3.5 3.5 0 0 1 0 5"/>',
     tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.3"/>',
   };
   const icon = (name, cls = "") => `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
@@ -400,13 +402,13 @@
   // ===== 詳細 =====
   function linkList(c) {
     // 各欄に複数URL（改行区切り）が入っていてもOK
-    const links = [["お品書き", c.menu], ["告知", c.notice]].flatMap(([t, v]) => {
+    const links = [["お品書き", c.menu, "menu"], ["告知", c.notice, "notice"]].flatMap(([t, v, ic]) => {
       const ls = parseLinks(v);
       // 1件なら「お品書き」、複数なら「お品書き（代表者名）」（行頭に名前があればそれを優先）
-      return ls.map((l, k) => ls.length === 1 ? [t, l.url] : [`${t}（${l.label || c.owners[k] || k + 1}）`, l.url]);
+      return ls.map((l, k) => [ls.length === 1 ? t : `${t}（${l.label || c.owners[k] || k + 1}）`, l.url, ic]);
     });
     if (!links.length) return "";
-    return `<ul class="links">${links.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("")}</ul>`;
+    return `<ul class="links">${links.map(([t, u, ic]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${icon(ic)}${esc(t)}</a></li>`).join("")}</ul>`;
   }
 
   const VOICE_SHOW = 4; // 音源が5個以上なら、5個目以降を折りたたむ
@@ -434,14 +436,12 @@
       ? `<a class="item-sample" href="${esc(i.sample)}" target="_blank" rel="noopener">${icon("search")} 見本を見る</a>`
       : `<span class="item-sample">${esc(i.sample)}</span>`;
     return `<li class="item">
-      <div class="item-top">
-        <h3 class="item-name">${esc(i.name)}</h3>
-        ${i.price ? `<div class="item-price">${priceHtml(i.price)}</div>` : ""}
-      </div>
       ${i.kind || i.status ? `<div class="item-tags">${statusBadge(i.status)}${i.kind ? `<span class="item-kind">${icon("tag")}${esc(i.kind)}</span>` : ""}</div>` : ""}
-      ${i.voices.length ? voicesHtml(i.voices) : ""}
-      ${i.note ? `<p class="item-note${long ? " clamp" : ""}">${linkify(i.note)}</p>${long ? `<button class="note-more">${icon("down")} 続きを読む</button>` : ""}` : ""}
-      ${sample}
+      <h3 class="item-name">${esc(i.name)}</h3>
+      ${i.price ? `<div class="item-price">${priceHtml(i.price)}</div>` : ""}
+      ${i.voices.length ? `<div class="item-sec">${voicesHtml(i.voices)}</div>` : ""}
+      ${i.note ? `<div class="item-sec item-note-wrap"><span class="item-label">備考</span><p class="item-note${long ? " clamp" : ""}">${linkify(i.note)}</p>${long ? `<button class="note-more">${icon("down")} 続きを読む</button>` : ""}</div>` : ""}
+      ${sample ? `<div class="item-foot">${sample}</div>` : ""}
     </li>`;
   }
 

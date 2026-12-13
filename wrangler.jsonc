@@ -1,0 +1,13 @@
+// Cloudflare Workers でこのサイトを公開するための設定
+// name は Cloudflare で作った Worker（プロジェクト）の名前と同じにしてください
+{
+  "name": "utateruno-matome",
+  "compatibility_date": "2026-12-01",
+  // 公開するファイルだけを dist フォルダにコピーしてからアップロードする
+  "build": {
+    "command": "rm -rf dist && mkdir dist && cp -r index.html app.js style.css config.js vendor data cuts dist/"
+  },
+  "assets": {
+    "directory": "./dist"
+  }
+}

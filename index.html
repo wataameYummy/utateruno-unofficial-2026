@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=202612130911">
+<link rel="stylesheet" href="style.css?v=202612130924">
 <meta name="theme-color" content="#8c72dd">
 </head>
 <body>
@@ -63,9 +63,29 @@
   <p id="status"></p>
 </main>
 
+<footer class="site-footer">
+  <div class="foot-inner">
+    <p class="foot-title" id="foot-title">頒布物まとめ（非公式）</p>
+    <nav class="foot-nav" aria-label="ページ">
+      <button data-view="about">概要</button>
+      <button data-view="list">サークル一覧</button>
+      <button data-view="map">配置図</button>
+      <button data-view="memo">メモ一覧</button>
+      <button data-view="cart">カート</button>
+    </nav>
+    <ul class="foot-links">
+      <li><a id="foot-official" href="#" target="_blank" rel="noopener">公式サイト<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 13.5v5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/></svg></a></li>
+      <li><a id="foot-official-x" href="#" target="_blank" rel="noopener">公式X<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 13.5v5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/></svg></a></li>
+      <li><a id="foot-admin" href="#" target="_blank" rel="noopener">管理人X<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 13.5v5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/></svg></a></li>
+    </ul>
+    <p class="foot-note">ファンが個人的に作成した非公式のまとめサイトです。イベント運営・各サークル様とは関係ありません。<br>最新・正確な情報は公式サイト・各サークル様の告知をご確認ください。</p>
+  </div>
+</footer>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
 
 <script src="vendor/papaparse.min.js"></script>
-<script src="config.js?v=202612130911"></script>
-<script src="app.js?v=202612130911"></script>
+<script src="config.js?v=202612130924"></script>
+<script src="app.js?v=202612130924"></script>
 </body>
 </html>

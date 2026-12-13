@@ -177,6 +177,19 @@
     }
     saveCart();
   }
+  function removeFromCart(c, item) {
+    cart = cart.filter((e) => !(e.circle === myKey(c) && e.item === item.name));
+    saveCart();
+  }
+  // 画面下に一時的に出すお知らせ（ボタン付き）
+  let toastTimer = 0;
+  function toast(msg, action) {
+    const t = $("#toast");
+    t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button class="toast-go">${icon("cart")}${esc(action)}</button>` : ""}`;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 3500);
+  }
   const cartQtyOf = (c, item) => cart.filter((e) => e.circle === myKey(c) && e.item === item.name).reduce((a, e) => a + e.qty, 0);
   function updateCartCount() {
     const n = cart.filter((e) => !e.done).reduce((a, e) => a + e.qty, 0);
@@ -184,7 +197,7 @@
   }
   function cartBtnHtml(c, item) {
     const q = cartQtyOf(c, item);
-    return `<button class="cart-add${q ? " in" : ""}" data-idx="${circles.indexOf(c)}" data-item="${c.items.indexOf(item)}">${icon(q ? "check" : "cart")}${q ? `カートに追加済み（${q}）` : "カートに入れる"}</button>`;
+    return `<button class="cart-add${q ? " in" : ""}" title="${q ? "もう一度押すとカートから外します" : "カートに追加"}" data-idx="${circles.indexOf(c)}" data-item="${c.items.indexOf(item)}">${icon(q ? "check" : "cart")}${q ? `カートに追加済み${q > 1 ? `（${q}）` : ""}` : "カートに入れる"}</button>`;
   }
 
   const favStar = (c) => `<button class="fav-btn${my(c).fav ? " on" : ""}" data-idx="${circles.indexOf(c)}" aria-pressed="${!!my(c).fav}" title="お気に入り" aria-label="お気に入り">${icon("star")}</button>`;
@@ -217,8 +230,6 @@
           <span class="space">${esc(c.spaceRaw)}</span>
           <h2>${esc(c.name)}</h2>
           <div style="font-size:.85rem">${esc(c.owner)}</div>
-          <ul class="items-mini">${c.items.slice(0, 4).map((i) => `<li>${statusBadge(i.status)}${esc(i.name)}</li>`).join("")}${c.items.length > 4 ? `<li>…他${c.items.length - 4}件</li>` : ""}</ul>
-          ${my(c).memo ? `<p class="memo-mini">${icon("memo")} ${esc(my(c).memo.split("\n")[0].slice(0, 40))}</p>` : ""}
         </div>
       </article>`;
   }
@@ -253,10 +264,9 @@
   const view = { base: null, vb: null, moved: 0, focus: "" };
   const svgEl = () => $("#map-svg-host svg");
 
-  function renderMap() {
-    const hits = new Set(filtered());
-    const anyFilter = hits.size !== circles.length;
-    if (!layout.length) { $("#map-svg-host").textContent = "配置データがありません"; return; }
+  // 配置図のSVGの中身を作る（配置図ページと詳細ページのミニ配置図で共通）
+  function mapContent({ hits = null, focus = [] } = {}) {
+    const anyFilter = !!hits && hits.size !== circles.length;
     const minX = Math.min(...layout.map((l) => l.x)), minY = Math.min(...layout.map((l) => l.y));
     const maxX = Math.max(...layout.map((l) => l.x + l.w)), maxY = Math.max(...layout.map((l) => l.y + l.h));
     const deco = layout.filter((l) => !l.space).map((l) => {
@@ -275,7 +285,7 @@
     const spaces = layout.filter((l) => l.space).map((l) => {
       const c = bySpace.get(l.space);
       const cls = ["m-space", c && "has", c && anyFilter && hits.has(c) && "hit", c && anyFilter && !hits.has(c) && "dim",
-        view.focus && c && c.spaces.includes(view.focus) && "focus", c && my(c).fav && "fav"].filter(Boolean).join(" ");
+        c && focus.some((f) => c.spaces.includes(f)) && "focus", c && my(c).fav && "fav"].filter(Boolean).join(" ");
       const label = l.label || (l.w < 2 ? (l.space.split("-")[1] || l.space) : l.space);
       return `<g class="${cls}" data-space="${esc(l.space)}"${c ? ` tabindex="0" role="button" aria-label="${esc(l.space)} ${esc(c.name)}"` : ""}>
         <rect x="${l.x}" y="${l.y}" width="${l.w}" height="${l.h}"${l.color ? ` style="fill:${esc(l.color)}"` : ""}/>
@@ -283,10 +293,14 @@
         ${c && my(c).fav ? `<path class="m-star" transform="translate(${l.x + l.w - .56} ${l.y + .02}) scale(.022)" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>` : ""}
       </g>`;
     }).join("");
-    const base = { x: minX - .3, y: minY - .3, w: maxX - minX + .6, h: maxY - minY + .6 };
+    return { html: deco + spaces, base: { x: minX - .3, y: minY - .3, w: maxX - minX + .6, h: maxY - minY + .6 } };
+  }
+  function renderMap() {
+    if (!layout.length) { $("#map-svg-host").textContent = "配置データがありません"; return; }
+    const { html, base } = mapContent({ hits: new Set(filtered()), focus: view.focus ? [view.focus] : [] });
     const first = !view.base;
     view.base = base;
-    $("#map-svg-host").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${deco}${spaces}</svg>`;
+    $("#map-svg-host").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${html}</svg>`;
     if (first || !view.vb) view.vb = fitView();
     applyView();
   }
@@ -407,6 +421,14 @@
     });
     host.addEventListener("pointerleave", () => { tip.hidden = true; });
     host.addEventListener("dblclick", (e) => { if (!e.target.closest(".m-space.has")) zoomAt(2, e.clientX, e.clientY); });
+    // フッターが見えてきたら、右下の拡大縮小ボタンをその上に押し上げる
+    const liftZoom = () => {
+      const f = $(".site-footer"); if (!f) return;
+      const over = window.innerHeight - f.getBoundingClientRect().top;
+      $(".zoom-ctrl").style.bottom = over > 0 ? `${over + 16}px` : "";
+    };
+    window.addEventListener("scroll", liftZoom, { passive: true });
+    window.addEventListener("resize", liftZoom);
     $("#zoom-in").addEventListener("click", () => zoomAt(1.5));
     $("#zoom-out").addEventListener("click", () => zoomAt(1 / 1.5));
     $("#zoom-reset").addEventListener("click", () => { view.focus = ""; renderMap(); view.vb = fitView(true); applyView(); });
@@ -555,7 +577,9 @@
     const onMap = c.spaces.find((s) => layout.some((l) => l.space === s));
     // 頒布物に結びついていない音源（頒布物のない行に書かれたもの）はサークル情報欄に出す
     const loose = c.voices.filter((v) => !c.items.some((i) => i.voices.includes(v)));
+    const mini = onMap ? mapContent({ focus: c.spaces }) : null;
     $("#detail-body").innerHTML = `
+      ${mini ? `<div class="mini-map" title="押すと配置図ページで表示"><svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${mini.html}</svg></div>` : ""}
       <div class="d-head">
         ${cutHtml(c)}
         <div style="flex:1;min-width:200px">
@@ -586,7 +610,20 @@
       </div>
       ${c.updated ? `<p class="updated">更新日時(目安)：${esc(c.updated)}</p>` : ""}`;
     $("#view-detail").setAttribute("style", blockVars(blockOf(c)));
+    if (mini) requestAnimationFrame(() => fitMiniMap(c));
     document.title = `${c.name}（${c.spaceRaw}）｜${CFG.title}`;
+  }
+
+  // 詳細ページのミニ配置図：そのサークルのスペースを中心に表示
+  function fitMiniMap(c) {
+    const box = $("#detail-body .mini-map"), svg = box && box.querySelector("svg"); if (!svg) return;
+    const cells = layout.filter((l) => l.space && c.spaces.includes(l.space)); if (!cells.length) return;
+    const x1 = Math.min(...cells.map((l) => l.x)), x2 = Math.max(...cells.map((l) => l.x + l.w));
+    const y1 = Math.min(...cells.map((l) => l.y)), y2 = Math.max(...cells.map((l) => l.y + l.h));
+    const r = box.getBoundingClientRect(), ar = r.width / (r.height || 1);
+    const h = Math.max(9, (y2 - y1) + 4), w = Math.max(h * ar, (x2 - x1) + 4);
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+    svg.setAttribute("viewBox", `${cx - w / 2} ${cy - (w / ar) / 2} ${w} ${w / ar}`);
   }
 
   // ===== 画面の切り替え（URL の # で詳細ページを表す。ブラウザの「戻る」に対応） =====
@@ -624,7 +661,7 @@
 
   function setView(v) {
     const tab = v === "detail" ? listView : v;
-    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === tab));
+    document.querySelectorAll(".tabs button, .foot-nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === tab));
     for (const k of ["about", "list", "map", "memo", "cart", "detail"]) $("#view-" + k).hidden = v !== k;
     const noFilter = v === "about" || v === "memo" || v === "cart" || v === "detail";
     $("#filter-btn").hidden = noFilter;
@@ -728,9 +765,31 @@
     $("#view-detail").addEventListener("click", (e) => {
       const b = e.target.closest(".cart-add"); if (!b) return;
       const c = circles[b.dataset.idx], item = c.items[b.dataset.item];
-      addToCart(c, item);
+      // 入っていなければ追加、入っていれば取り除く
+      if (cartQtyOf(c, item)) { removeFromCart(c, item); toast(`「${item.name}」をカートから外しました`); }
+      else { addToCart(c, item); toast(`カートに追加しました！`, "カートを見る"); }
       b.outerHTML = cartBtnHtml(c, item);
     });
+    // ミニ配置図：他のサークルのスペースを押すとそのサークルへ、それ以外は配置図ページへ
+    $("#view-detail").addEventListener("click", (e) => {
+      const mm = e.target.closest(".mini-map"); if (!mm) return;
+      const g = e.target.closest(".m-space.has"), other = g && bySpace.get(g.dataset.space);
+      if (other && other !== detailCircle) return openDetail(other);
+      const sp = detailCircle && detailCircle.spaces.find((s) => layout.some((l) => l.space === s)); if (!sp) return;
+      leaveDetail("map"); focusSpace(sp);
+      const hdr = getComputedStyle($("header")).position === "sticky" ? $("header").offsetHeight : 0;
+      window.scrollTo({ top: $("#view-map").getBoundingClientRect().top + scrollY - hdr - 8 });
+    });
+    $("#toast").addEventListener("click", (e) => {
+      if (!e.target.closest(".toast-go")) return;
+      $("#toast").classList.remove("show");
+      leaveDetail("cart"); window.scrollTo(0, 0);
+    });
+    document.querySelectorAll(".foot-nav button").forEach((b) => b.addEventListener("click", () => { leaveDetail(b.dataset.view); window.scrollTo(0, 0); }));
+    if (CFG.officialSiteUrl) $("#foot-official").href = CFG.officialSiteUrl; else $("#foot-official").parentElement.hidden = true;
+    if (CFG.officialXUrl) $("#foot-official-x").href = CFG.officialXUrl; else $("#foot-official-x").parentElement.hidden = true;
+    if (CFG.adminXUrl) $("#foot-admin").href = CFG.adminXUrl; else $("#foot-admin").parentElement.hidden = true;
+    $("#foot-title").textContent = CFG.title;
     // カートページの操作
     const cartEntry = (id) => cart.find((x) => x.id === id);
     $("#view-cart").addEventListener("click", (e) => {

@@ -15,6 +15,10 @@ window.SITE_CONFIG = {
   cutBasePath: "cuts/",
   // サークルカットを表示するか（true で表示。シートの「サークルカット」列はそのまま残してOK）
   showCuts: false,
+  // フッターに出すリンク（空欄 "" にすると表示しません）
+  officialSiteUrl: "https://inspiring-terunoinfo.wordpress.com/",
+  officialXUrl: "https://x.com/teruno_info",
+  adminXUrl: "https://x.com/wari_84_",
   // サークル一覧のブロック見出しの色（配置図の色と同じ）
   blockColors: { A: "#e8b4b4", B: "#c3dcf2", C: "#fefbd6", D: "#dcf5de", E: "#e3d9f3" },
   // 同じブロックの濃い色（文字・枠用）

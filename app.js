@@ -44,13 +44,15 @@
   // 1つのセルに複数入れられる欄（合同サークル用）：改行区切り
   const lines = (v) => String(v || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   // 「表示名 URL」「表示名：URL」→ {label, url}
+  // URL の区切り：空白・全角スペース・読点・カッコなど。URL どうしがくっついていても分ける
+  const URL_RE = /https?:\/\/[^\s、，,　「」『』（）()<>"'｜|]+?(?=https?:\/\/|[\s、，,　「」『』（）()<>"'｜|]|$)/g;
   function parseLinks(v) {
-    return lines(v).flatMap((line) => {
-      const urls = line.match(/https?:\/\/\S+/g);
+    return lines(String(v || "").replace(/\u2028|\u2029/g, "\n")).flatMap((line) => {
+      const urls = line.match(URL_RE);
       if (!urls) return [];
-      const label = line.replace(/https?:\/\/\S+/g, "").replace(/[:：\s]+$/, "").trim();
-      return urls.map((url) => ({ label, url }));
-    });
+      const label = urls.length === 1 ? line.replace(URL_RE, "").replace(/^[\s・･●○\-－]+/, "").replace(/[:：\s]+$/, "").trim() : "";
+      return urls.map((url) => ({ label, url: url.replace(/[.。）)]+$/, "") }));
+    }).filter((l, k, a) => a.findIndex((x) => x.url === l.url) === k); // 同じURLは1つに
   }
   // 「@id」「id」「URL（?s=21 などが付いていてもOK）」「表示名 @id」→ {label, id, url}
   function parseTwitters(v) {
@@ -609,7 +611,9 @@
     const links = [[t("link.menu"), c.menu, "menu"], [t("link.notice"), c.notice, "notice"]].flatMap(([t, v, ic]) => {
       const ls = parseLinks(v);
       // 1件なら「お品書き」、複数なら「お品書き（代表者名）」（行頭に名前があればそれを優先）
-      return ls.map((l, k) => [ls.length === 1 ? t : `${t}（${l.label || c.owners[k] || k + 1}）`, l.url, ic]);
+      // 複数あるとき：行頭に名前があればそれ、合同サークルで代表者と同じ数なら代表者名、それ以外は番号
+      const byOwner = c.owners.length > 1 && c.owners.length === ls.length;
+      return ls.map((l, k) => [ls.length === 1 ? t : `${t}${l.label || byOwner ? `（${l.label || c.owners[k]}）` : ` ${k + 1}`}`, l.url, ic]);
     });
     if (!links.length) return "";
     return `<ul class="links">${links.map(([t, u, ic]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${icon(ic)}${esc(t)}</a></li>`).join("")}</ul>`;
